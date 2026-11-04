@@ -147,7 +147,11 @@ impl<F: PrimeField> ChainCircuit<F> {
         let z_len = self.n_steps * self.n_wires;
         let mut z = Vec::with_capacity(z_len);
         for zk in z_steps {
-            assert_eq!(zk.len(), self.n_wires, "each step witness has n_wires entries");
+            assert_eq!(
+                zk.len(),
+                self.n_wires,
+                "each step witness has n_wires entries"
+            );
             z.extend_from_slice(zk);
         }
         z
@@ -369,7 +373,10 @@ fn reject<C: NovaCurve>(
 /// Cross-window chaining: the output of window `a` must be exactly the input
 /// of window `b` (equality tests in `F_r`; with both sides canonical lifts
 /// this coincides with the `R_q` test by `lem:lift-faithful`).
-pub fn windows_chain_ok<C: NovaCurve>(a: &WindowVerifyOutput<C>, b: &WindowVerifyOutput<C>) -> bool {
+pub fn windows_chain_ok<C: NovaCurve>(
+    a: &WindowVerifyOutput<C>,
+    b: &WindowVerifyOutput<C>,
+) -> bool {
     a.ok && b.ok && a.window_io_out == b.window_io_in
 }
 
@@ -467,13 +474,26 @@ mod tests {
     }
 
     fn chain_circuit<F: PrimeField>(c: &SparseCircuit<F>, n_steps: usize) -> ChainCircuit<F> {
-        ChainCircuit::uniformize(c.n_wires, c.n_pub_out, c.n_pub_in, n_steps, &c.l, &c.r, &c.o)
-            .unwrap()
+        ChainCircuit::uniformize(
+            c.n_wires,
+            c.n_pub_out,
+            c.n_pub_in,
+            n_steps,
+            &c.l,
+            &c.r,
+            &c.o,
+        )
+        .unwrap()
     }
 
     /// Witness of one step: `[1, in·x, in, x]`.
     fn step_z(in_v: u64, x: u64) -> Vec<Fr> {
-        vec![Fr::from(1u64), Fr::from(in_v * x), Fr::from(in_v), Fr::from(x)]
+        vec![
+            Fr::from(1u64),
+            Fr::from(in_v * x),
+            Fr::from(in_v),
+            Fr::from(x),
+        ]
     }
 
     /// Chained witness list from `(initial_state, xs...)`.

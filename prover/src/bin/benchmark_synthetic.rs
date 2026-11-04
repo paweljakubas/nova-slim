@@ -21,9 +21,9 @@ use prover::norm;
 use prover::{
     curve::{NovaCurve, ScalarField},
     fr_to_string, prove_level1, prove_sumcheck_compression_opt, prove_windows, verify_full,
-    verify_slim, verify_slim_level1, verify_sumcheck_compression_opt, verify_windows,
-    NifsBundle, NifsFinalInstance, NifsFoldOutput, NifsSumcheckProof, OptFlags,
-    DEFAULT_SIS_PARAM, DEFAULT_WINDOW_SIZE, NIFS_PARAMS_SEED, NIFS_TRANSCRIPT_PREFIX,
+    verify_slim, verify_slim_level1, verify_sumcheck_compression_opt, verify_windows, NifsBundle,
+    NifsFinalInstance, NifsFoldOutput, OptFlags, DEFAULT_SIS_PARAM, DEFAULT_WINDOW_SIZE,
+    NIFS_PARAMS_SEED, NIFS_TRANSCRIPT_PREFIX,
 };
 use std::time::Instant;
 
@@ -110,39 +110,81 @@ fn main() {
     let curve = curve.as_deref().unwrap_or("bls12-381");
     let commitment = commitment.as_deref().unwrap_or("pedersen");
     match (curve, commitment) {
-        ("bls12-381", "pedersen") => benchmark::<
-            prover::curve::Bls12_381,
-            PedersenCommitment<prover::curve::Bls12_381>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
+        ("bls12-381", "pedersen") => {
+            benchmark::<prover::curve::Bls12_381, PedersenCommitment<prover::curve::Bls12_381>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "bn254")]
-        ("bn254", "pedersen") => benchmark::<
-            prover::curve::Bn254,
-            PedersenCommitment<prover::curve::Bn254>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
+        ("bn254", "pedersen") => {
+            benchmark::<prover::curve::Bn254, PedersenCommitment<prover::curve::Bn254>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "pallas")]
-        ("pallas", "pedersen") => benchmark::<
-            prover::curve::Pallas,
-            PedersenCommitment<prover::curve::Pallas>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
+        ("pallas", "pedersen") => {
+            benchmark::<prover::curve::Pallas, PedersenCommitment<prover::curve::Pallas>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "vesta")]
-        ("vesta", "pedersen") => benchmark::<
-            prover::curve::Vesta,
-            PedersenCommitment<prover::curve::Vesta>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
+        ("vesta", "pedersen") => {
+            benchmark::<prover::curve::Vesta, PedersenCommitment<prover::curve::Vesta>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "grumpkin")]
-        ("grumpkin", "pedersen") => benchmark::<
-            prover::curve::Grumpkin,
-            PedersenCommitment<prover::curve::Grumpkin>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
+        ("grumpkin", "pedersen") => {
+            benchmark::<prover::curve::Grumpkin, PedersenCommitment<prover::curve::Grumpkin>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "bandersnatch")]
-        ("bandersnatch", "pedersen") => benchmark::<
-            prover::curve::Bandersnatch,
-            PedersenCommitment<prover::curve::Bandersnatch>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
-        ("bls12-381", "sis") => benchmark::<
-            prover::curve::Bls12_381,
-            SisCommitment<prover::curve::Bls12_381>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
+        ("bandersnatch", "pedersen") => {
+            benchmark::<prover::curve::Bandersnatch, PedersenCommitment<prover::curve::Bandersnatch>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
+        ("bls12-381", "sis") => {
+            benchmark::<prover::curve::Bls12_381, SisCommitment<prover::curve::Bls12_381>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "bn254")]
         ("bn254", "sis") => benchmark::<prover::curve::Bn254, SisCommitment<prover::curve::Bn254>>(
             state_width,
@@ -167,48 +209,102 @@ fn main() {
             sis_param,
         ),
         #[cfg(feature = "grumpkin")]
-        ("grumpkin", "sis") => benchmark::<
-            prover::curve::Grumpkin,
-            SisCommitment<prover::curve::Grumpkin>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
+        ("grumpkin", "sis") => {
+            benchmark::<prover::curve::Grumpkin, SisCommitment<prover::curve::Grumpkin>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "bandersnatch")]
-        ("bandersnatch", "sis") => benchmark::<
-            prover::curve::Bandersnatch,
-            SisCommitment<prover::curve::Bandersnatch>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
-        ("bls12-381", "module-sis") => benchmark::<
-            prover::curve::Bls12_381,
-            ModuleSisCommitment<prover::curve::Bls12_381>,
-        >(state_width, n_steps, opt_parallel, module_sis_params, batch_size, bound_bits),
+        ("bandersnatch", "sis") => {
+            benchmark::<prover::curve::Bandersnatch, SisCommitment<prover::curve::Bandersnatch>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
+        ("bls12-381", "module-sis") => {
+            benchmark::<prover::curve::Bls12_381, ModuleSisCommitment<prover::curve::Bls12_381>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                module_sis_params,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "bn254")]
-        ("bn254", "module-sis") => benchmark::<
-            prover::curve::Bn254,
-            ModuleSisCommitment<prover::curve::Bn254>,
-        >(state_width, n_steps, opt_parallel, module_sis_params, batch_size, bound_bits),
+        ("bn254", "module-sis") => {
+            benchmark::<prover::curve::Bn254, ModuleSisCommitment<prover::curve::Bn254>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                module_sis_params,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "pallas")]
-        ("pallas", "module-sis") => benchmark::<
-            prover::curve::Pallas,
-            ModuleSisCommitment<prover::curve::Pallas>,
-        >(state_width, n_steps, opt_parallel, module_sis_params, batch_size, bound_bits),
+        ("pallas", "module-sis") => {
+            benchmark::<prover::curve::Pallas, ModuleSisCommitment<prover::curve::Pallas>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                module_sis_params,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "vesta")]
-        ("vesta", "module-sis") => benchmark::<
-            prover::curve::Vesta,
-            ModuleSisCommitment<prover::curve::Vesta>,
-        >(state_width, n_steps, opt_parallel, module_sis_params, batch_size, bound_bits),
+        ("vesta", "module-sis") => {
+            benchmark::<prover::curve::Vesta, ModuleSisCommitment<prover::curve::Vesta>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                module_sis_params,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "grumpkin")]
-        ("grumpkin", "module-sis") => benchmark::<
-            prover::curve::Grumpkin,
-            ModuleSisCommitment<prover::curve::Grumpkin>,
-        >(state_width, n_steps, opt_parallel, module_sis_params, batch_size, bound_bits),
+        ("grumpkin", "module-sis") => {
+            benchmark::<prover::curve::Grumpkin, ModuleSisCommitment<prover::curve::Grumpkin>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                module_sis_params,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "bandersnatch")]
-        ("bandersnatch", "module-sis") => benchmark::<
-            prover::curve::Bandersnatch,
-            ModuleSisCommitment<prover::curve::Bandersnatch>,
-        >(state_width, n_steps, opt_parallel, module_sis_params, batch_size, bound_bits),
-        ("bls12-381", "hash") => benchmark::<
-            prover::curve::Bls12_381,
-            HashCommitment<prover::curve::Bls12_381>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
+        ("bandersnatch", "module-sis") => {
+            benchmark::<prover::curve::Bandersnatch, ModuleSisCommitment<prover::curve::Bandersnatch>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                module_sis_params,
+                batch_size,
+                bound_bits,
+            )
+        }
+        ("bls12-381", "hash") => {
+            benchmark::<prover::curve::Bls12_381, HashCommitment<prover::curve::Bls12_381>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "bn254")]
         ("bn254", "hash") => {
             benchmark::<prover::curve::Bn254, HashCommitment<prover::curve::Bn254>>(
@@ -219,10 +315,16 @@ fn main() {
             )
         }
         #[cfg(feature = "pallas")]
-        ("pallas", "hash") => benchmark::<
-            prover::curve::Pallas,
-            HashCommitment<prover::curve::Pallas>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
+        ("pallas", "hash") => {
+            benchmark::<prover::curve::Pallas, HashCommitment<prover::curve::Pallas>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "vesta")]
         ("vesta", "hash") => {
             benchmark::<prover::curve::Vesta, HashCommitment<prover::curve::Vesta>>(
@@ -233,15 +335,27 @@ fn main() {
             )
         }
         #[cfg(feature = "grumpkin")]
-        ("grumpkin", "hash") => benchmark::<
-            prover::curve::Grumpkin,
-            HashCommitment<prover::curve::Grumpkin>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
+        ("grumpkin", "hash") => {
+            benchmark::<prover::curve::Grumpkin, HashCommitment<prover::curve::Grumpkin>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
         #[cfg(feature = "bandersnatch")]
-        ("bandersnatch", "hash") => benchmark::<
-            prover::curve::Bandersnatch,
-            HashCommitment<prover::curve::Bandersnatch>,
-        >(state_width, n_steps, opt_parallel, sis_param, batch_size, bound_bits),
+        ("bandersnatch", "hash") => {
+            benchmark::<prover::curve::Bandersnatch, HashCommitment<prover::curve::Bandersnatch>>(
+                state_width,
+                n_steps,
+                opt_parallel,
+                sis_param,
+                batch_size,
+                bound_bits,
+            )
+        }
         _ => {
             eprintln!("unknown curve/commitment: {curve}/{commitment} — valid curves: bls12-381, bn254, pallas, vesta, grumpkin, bandersnatch; valid commitments: pedersen, sis, hash, module-sis");
             std::process::exit(2);
@@ -256,8 +370,7 @@ fn benchmark<C: NovaCurve, CS: CommitmentScheme<Scalar = ScalarField<C>>>(
     sis_param: usize,
     batch_size: usize,
     bound_bits: u32,
-)
-where
+) where
     CS::Scalar: ark_ff::PrimeField,
 {
     let type_name = std::any::type_name::<CS>();
@@ -275,8 +388,8 @@ where
         std::any::type_name::<C>()
     );
     if scheme_name == "module-sis" {
-        let base =
-            prover::module_sis::ModuleSisParams::ALL[sis_param % prover::module_sis::ModuleSisParams::ALL.len()];
+        let base = prover::module_sis::ModuleSisParams::ALL
+            [sis_param % prover::module_sis::ModuleSisParams::ALL.len()];
         println!(
             "module-sis parameter set: {} (n={}, q={}, d={}, m={}, beta=2^{})",
             base.label(),
@@ -329,13 +442,14 @@ where
     if let Some(d) = WRITE_STEPS.get().unwrap().as_ref() {
         std::fs::create_dir_all(d).expect("failed to create steps dir");
         for (i, w) in witnesses.iter().enumerate() {
-            std::fs::write(
-                d.join(format!("step_{i:04}.wtns")),
-                wtns_bytes_from_le(&w),
-            )
-            .expect("failed to write step witness");
+            std::fs::write(d.join(format!("step_{i:04}.wtns")), wtns_bytes_from_le(&w))
+                .expect("failed to write step witness");
         }
-        println!("step witnesses written to {} ({} files)", d.display(), n_steps);
+        println!(
+            "step witnesses written to {} ({} files)",
+            d.display(),
+            n_steps
+        );
     }
 
     let opt = if opt_parallel {
@@ -347,7 +461,13 @@ where
 
     let t = Instant::now();
     let folded = if batch_size > 0 {
-        nifs_fold_in_memory_batch::<C, CS>(&mut circuit, &witnesses, sis_param, batch_size, bound_bits)
+        nifs_fold_in_memory_batch::<C, CS>(
+            &mut circuit,
+            &witnesses,
+            sis_param,
+            batch_size,
+            bound_bits,
+        )
     } else {
         nifs_fold_in_memory::<C, CS>(&mut circuit, &witnesses, opt_parallel, sis_param)
     };

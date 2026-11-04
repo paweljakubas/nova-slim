@@ -1569,7 +1569,8 @@ mod tests {
         );
 
         // Degree-2
-        let (proof2, _r2) = prove_degree2::<crate::curve::Bls12_381>(&l, &r_mat, &o, &z, u, &e, FS_TEST_SEED);
+        let (proof2, _r2) =
+            prove_degree2::<crate::curve::Bls12_381>(&l, &r_mat, &o, &z, u, &e, FS_TEST_SEED);
         let out2 = verify_degree2::<crate::curve::Bls12_381>(&proof2, FS_TEST_SEED);
         assert!(out2.ok, "degree-2 sumcheck must pass");
 
@@ -1630,7 +1631,8 @@ mod tests {
             e.push(az * bz - u * cz);
         }
 
-        let (proof2, _r2) = prove_degree2::<crate::curve::Bls12_381>(&l, &r_mat, &o, &z, u, &e, FS_TEST_SEED);
+        let (proof2, _r2) =
+            prove_degree2::<crate::curve::Bls12_381>(&l, &r_mat, &o, &z, u, &e, FS_TEST_SEED);
         let out2 = verify_degree2::<crate::curve::Bls12_381>(&proof2, FS_TEST_SEED);
         assert!(
             out2.ok,
@@ -1668,7 +1670,8 @@ mod tests {
         let u = Fr::from(1u64);
         let e = vec![Fr::zero(); k];
 
-        let (proof, _) = prove_degree2::<crate::curve::Bls12_381>(&l, &r_mat, &o, &z, u, &e, FS_TEST_SEED);
+        let (proof, _) =
+            prove_degree2::<crate::curve::Bls12_381>(&l, &r_mat, &o, &z, u, &e, FS_TEST_SEED);
 
         // Tamper initial claim.
         let mut bad = proof.clone();
@@ -1769,10 +1772,26 @@ mod tests {
         let u = Fr::from(1u64);
         let e = vec![Fr::zero(); k];
 
-        let (seq_proof, seq_r) =
-            prove_degree2_opts::<crate::curve::Bls12_381>(&l, &r_mat, &o, &z, u, &e, false, FS_TEST_SEED);
-        let (par_proof, par_r) =
-            prove_degree2_opts::<crate::curve::Bls12_381>(&l, &r_mat, &o, &z, u, &e, true, FS_TEST_SEED);
+        let (seq_proof, seq_r) = prove_degree2_opts::<crate::curve::Bls12_381>(
+            &l,
+            &r_mat,
+            &o,
+            &z,
+            u,
+            &e,
+            false,
+            FS_TEST_SEED,
+        );
+        let (par_proof, par_r) = prove_degree2_opts::<crate::curve::Bls12_381>(
+            &l,
+            &r_mat,
+            &o,
+            &z,
+            u,
+            &e,
+            true,
+            FS_TEST_SEED,
+        );
 
         // Both must verify.
         let out_seq = verify_degree2::<crate::curve::Bls12_381>(&seq_proof, FS_TEST_SEED);
@@ -1801,8 +1820,7 @@ mod tests {
 
         let poly = [Fr::from(1u64), Fr::from(2u64), Fr::from(3u64)];
         append_round_be::<crate::curve::Bls12_381>(&mut transcript, &poly);
-        let c =
-            challenge_from_be_hash::<crate::curve::Bls12_381>(&hash_transcript(&transcript));
+        let c = challenge_from_be_hash::<crate::curve::Bls12_381>(&hash_transcript(&transcript));
 
         let expected =
             "26431810460542350328225393435127278891560367633488502080741380211698890681653"

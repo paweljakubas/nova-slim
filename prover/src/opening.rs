@@ -272,14 +272,12 @@ mod tests {
         let az = Fr::from(2u64);
         let bz = Fr::from(3u64);
         let cz = Fr::from(5u64);
-        let fr: Fr =
-            "3202725691274893913491489135802108237160061751558547559614167388921935485580"
-                .parse()
-                .unwrap();
-        let er: Fr =
-            "3202725691274893913491489135802108237160061751558547559614167388921935485575"
-                .parse()
-                .unwrap();
+        let fr: Fr = "3202725691274893913491489135802108237160061751558547559614167388921935485580"
+            .parse()
+            .unwrap();
+        let er: Fr = "3202725691274893913491489135802108237160061751558547559614167388921935485575"
+            .parse()
+            .unwrap();
 
         let opening = aiken_opening_from_evals(az, bz, cz, fr, er).unwrap();
         assert_eq!(opening.w_salts, ["01", "02", "03", "04"]);
@@ -318,20 +316,29 @@ mod tests {
     /// Same evaluation under different salts yields different leaves.
     #[test]
     fn leaf_is_salt_sensitive() {
-        assert_ne!(opening_leaf(&Fr::from(2u64), &[0x01]), opening_leaf(&Fr::from(2u64), &[0x02]));
+        assert_ne!(
+            opening_leaf(&Fr::from(2u64), &[0x01]),
+            opening_leaf(&Fr::from(2u64), &[0x02])
+        );
     }
 
     /// Same salt under different evaluations yields different leaves.
     #[test]
     fn leaf_is_eval_sensitive() {
-        assert_ne!(opening_leaf(&Fr::from(2u64), &[0x01]), opening_leaf(&Fr::from(3u64), &[0x01]));
+        assert_ne!(
+            opening_leaf(&Fr::from(2u64), &[0x01]),
+            opening_leaf(&Fr::from(3u64), &[0x01])
+        );
     }
 
     /// A single evaluation must fold to its own leaf (no empty-leaf padding).
     #[test]
     fn root_single_leaf_is_leaf() {
         let salt = [0x09u8];
-        assert_eq!(opening_root(&[Fr::from(7u64)], &[&salt[..]]).unwrap(), opening_leaf(&Fr::from(7u64), &salt));
+        assert_eq!(
+            opening_root(&[Fr::from(7u64)], &[&salt[..]]).unwrap(),
+            opening_leaf(&Fr::from(7u64), &salt)
+        );
     }
 
     /// Length mismatches must be rejected rather than silently truncated.

@@ -123,8 +123,7 @@ pub fn verify_slim(bundle: NifsBundle, proof: SlimProof) -> Bool {
   // the NIFS bundle, round polynomials, and public input.  A prover cannot
   // smuggle in self-serving challenges.
   let fs_ok =
-    derive_challenges(bundle, proof.rounds, proof.public_input) ==
-      proof.challenges
+    derive_challenges(bundle, proof.rounds, proof.public_input) == proof.challenges
 
   // Level-1 residual check: the MLE-of-product residual `fr_r` must satisfy
   // fr_r - u * cz_r - er_r == 0 (equivalently fr_r == u*cz_r + er_r).
@@ -133,8 +132,7 @@ pub fn verify_slim(bundle: NifsBundle, proof: SlimProof) -> Bool {
   // arbitrary az/bz/cz/er.  (The full level-1 proof additionally requires the
   // final sumcheck claim to vanish; that is enforced by the commitment-opening
   // step, P12.)
-  let l1_ok =
-    proof.fr_r == add_mod(mul_mod(proof.u, proof.cz_r), proof.er_r)
+  let l1_ok = proof.fr_r == add_mod(mul_mod(proof.u, proof.cz_r), proof.er_r)
 
   // Verify each round: h_i(0) + h_i(1) == previous_claim.
   let rounds_ok = verify_all_rounds(proof.rounds, proof.challenges)
@@ -168,17 +166,11 @@ pub fn verify_slim_level1(
   proof: SlimProof,
   opening: OpeningProof,
 ) -> Bool {
-  verify_slim(bundle, proof) &&
-    verify_opening(
-      bundle.com_w_hash,
-      [proof.az_r, proof.bz_r, proof.cz_r, proof.fr_r],
-      opening.w_salts,
-    ) &&
-    verify_opening(
-      bundle.com_e_hash,
-      [proof.er_r],
-      [opening.e_salt],
-    )
+  verify_slim(bundle, proof) && verify_opening(
+    bundle.com_w_hash,
+    [proof.az_r, proof.bz_r, proof.cz_r, proof.fr_r],
+    opening.w_salts,
+  ) && verify_opening(bundle.com_e_hash, [proof.er_r], [opening.e_salt])
 }
 
 /// Level-1 opening proof plus an on-chain norm certificate.
@@ -271,10 +263,7 @@ fn verify_final(proof: SlimProof) -> Bool {
 pub fn opening_leaf(eval: Scalar, salt: ByteArray) -> ByteArray {
   let normalized = builtin.mod_integer(eval, field_prime)
   blake2b_256(
-    bytearray.concat(
-      builtin.integer_to_bytearray(True, 32, normalized),
-      salt,
-    ),
+    bytearray.concat(builtin.integer_to_bytearray(True, 32, normalized), salt),
   )
 }
 
@@ -338,9 +327,10 @@ pub fn verify_opening(
   evals: List<Scalar>,
   salts: List<ByteArray>,
 ) -> Bool {
-  list.length(evals) >= 1 &&
-    list.length(evals) == list.length(salts) &&
-    opening_root(evals, salts) == com_root
+  list.length(evals) >= 1 && list.length(evals) == list.length(salts) && opening_root(
+    evals,
+    salts,
+  ) == com_root
 }
 
 /// ---------------------------------------------------------------------------

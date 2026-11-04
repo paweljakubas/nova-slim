@@ -122,8 +122,9 @@ fn sparse_eval_ring<F: PrimeField>(m: &[Vec<(u32, F)>], z: &[F], q: u64) -> Vec<
     use crate::module_sis::{qadd, qmul, qresidue};
     m.iter()
         .map(|row| {
-            row.iter()
-                .fold(F::zero(), |acc, &(i, v)| qadd(&acc, &qmul(&qresidue(&v, q), &z[i as usize], q), q))
+            row.iter().fold(F::zero(), |acc, &(i, v)| {
+                qadd(&acc, &qmul(&qresidue(&v, q), &z[i as usize], q), q)
+            })
         })
         .collect()
 }
@@ -156,11 +157,7 @@ pub fn ring_cross_term<F: PrimeField>(
         .map(|j| {
             // T_j = az1·bz2 + az2·bz1 − u1·cz2 − u2·cz1   (all mod q)
             qadd(
-                &qadd(
-                    &qmul(&az1[j], &bz2[j], q),
-                    &qmul(&az2[j], &bz1[j], q),
-                    q,
-                ),
+                &qadd(&qmul(&az1[j], &bz2[j], q), &qmul(&az2[j], &bz1[j], q), q),
                 &qsub(
                     &qsub(&F::zero(), &qmul(&u1, &cz2[j], q), q),
                     &qmul(&u2, &cz1[j], q),
@@ -194,11 +191,7 @@ pub fn ring_cross_term_parallel<F: PrimeField>(
         .into_par_iter()
         .map(|j| {
             qadd(
-                &qadd(
-                    &qmul(&az1[j], &bz2[j], q),
-                    &qmul(&az2[j], &bz1[j], q),
-                    q,
-                ),
+                &qadd(&qmul(&az1[j], &bz2[j], q), &qmul(&az2[j], &bz1[j], q), q),
                 &qsub(
                     &qsub(&F::zero(), &qmul(&u1, &cz2[j], q), q),
                     &qmul(&u2, &cz1[j], q),
@@ -330,9 +323,8 @@ pub fn batch_fold<CS: CommitmentScheme>(
         let step_u = &instances[i];
         let step_w = &witnesses[i];
         let chi = small_fold_challenge::<CS>(&hash, &acc_u, step_u);
-        let (u3, w3, cross) = fold_with_log::<CS>(
-            params, l, r, o, &acc_u, &acc_w, step_u, step_w, chi, false,
-        );
+        let (u3, w3, cross) =
+            fold_with_log::<CS>(params, l, r, o, &acc_u, &acc_w, step_u, step_w, chi, false);
         challenges.push(chi);
         cross_commits.push(cross);
         acc_u = u3;
@@ -378,9 +370,7 @@ where
     CS::Scalar: ark_ff::PrimeField,
 {
     if instances.len() != witnesses.len() {
-        return Err(
-            "batch_fold_with_checkpoints: instances and witnesses length mismatch".into(),
-        );
+        return Err("batch_fold_with_checkpoints: instances and witnesses length mismatch".into());
     }
     if instances.is_empty() {
         return Err("batch_fold_with_checkpoints: no instances".into());
@@ -400,9 +390,8 @@ where
         let batch_instances = &instances[idx - 1..end];
         let batch_witnesses = &witnesses[idx - 1..end];
 
-        let (new_u, new_w, _challenges, _crosses) = batch_fold::<CS>(
-            params, l, r, o, batch_instances, batch_witnesses, &hash,
-        )?;
+        let (new_u, new_w, _challenges, _crosses) =
+            batch_fold::<CS>(params, l, r, o, batch_instances, batch_witnesses, &hash)?;
 
         // Measure norms.
         let w_norm = crate::norm::measure_inf_norm(&new_w.w);
@@ -626,20 +615,18 @@ pub fn fold_ring_residue<CS: CommitmentScheme>(
     // `-1 → q − 1`), used for every residue combination below.
     let chi = CS::Scalar::from(ring_mod_q(&challenge, q));
 
-    let x3: Vec<CS::Scalar> = u1
-        .x
-        .iter()
-        .zip(&u2.x)
-        .map(|(a, b)| qadd(a, &qmul(&chi, b, q), q))
-        .collect();
+    let x3: Vec<CS::Scalar> =
+        u1.x.iter()
+            .zip(&u2.x)
+            .map(|(a, b)| qadd(a, &qmul(&chi, b, q), q))
+            .collect();
     let u3 = qadd(&u1.u, &qmul(&chi, &u2.u, q), q);
 
-    let w3: Vec<CS::Scalar> = w1
-        .w
-        .iter()
-        .zip(&w2.w)
-        .map(|(a, b)| qadd(a, &qmul(&chi, b, q), q))
-        .collect();
+    let w3: Vec<CS::Scalar> =
+        w1.w.iter()
+            .zip(&w2.w)
+            .map(|(a, b)| qadd(a, &qmul(&chi, b, q), q))
+            .collect();
 
     let e3_cross = if parallel {
         ring_cross_term_parallel(l, r, o, &w1.w, &w2.w, u1.u, u2.u, q)
@@ -647,14 +634,13 @@ pub fn fold_ring_residue<CS: CommitmentScheme>(
         ring_cross_term(l, r, o, &w1.w, &w2.w, u1.u, u2.u, q)
     };
     let cross_commit = CS::commit_error(params, &e3_cross);
-    let e3: Vec<CS::Scalar> = w1
-        .e
-        .iter()
-        .zip(&w2.e)
-        .map(|(a, b)| qadd(a, &qmul(&chi, b, q), q))
-        .zip(&e3_cross)
-        .map(|(s, c)| qadd(&s, &qmul(&chi, &c, q), q))
-        .collect();
+    let e3: Vec<CS::Scalar> =
+        w1.e.iter()
+            .zip(&w2.e)
+            .map(|(a, b)| qadd(a, &qmul(&chi, b, q), q))
+            .zip(&e3_cross)
+            .map(|(s, c)| qadd(&s, &qmul(&chi, &c, q), q))
+            .collect();
 
     let w_commit3 = CS::add(&u1.w_commit, &CS::scalar_mul(&u2.w_commit, &challenge));
     let e_commit3 = CS::add(
@@ -666,8 +652,16 @@ pub fn fold_ring_residue<CS: CommitmentScheme>(
     // commitment of the folded residue witness (mod q).  This holds exactly for
     // the ring-residue fold, including across coefficient wraps of `w1 − w2`
     // where the field-linear fold fails.
-    debug_assert_eq!(CS::commit_witness(params, &w3), w_commit3, "ring fold must re-bind W");
-    debug_assert_eq!(CS::commit_error(params, &e3), e_commit3, "ring fold must re-bind E");
+    debug_assert_eq!(
+        CS::commit_witness(params, &w3),
+        w_commit3,
+        "ring fold must re-bind W"
+    );
+    debug_assert_eq!(
+        CS::commit_error(params, &e3),
+        e_commit3,
+        "ring fold must re-bind E"
+    );
 
     (
         RelaxedR1csInstance {
@@ -990,10 +984,15 @@ mod tests {
 
     #[test]
     fn small_fold_challenge_is_deterministic() {
-        let params =
-            crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"small-test", 4, 1);
-        let (u1, _) = make_instance(&params, &[Fr::from(1), Fr::from(2), Fr::from(3), Fr::from(6)]);
-        let (u2, _) = make_instance(&params, &[Fr::from(1), Fr::from(5), Fr::from(7), Fr::from(35)]);
+        let params = crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"small-test", 4, 1);
+        let (u1, _) = make_instance(
+            &params,
+            &[Fr::from(1), Fr::from(2), Fr::from(3), Fr::from(6)],
+        );
+        let (u2, _) = make_instance(
+            &params,
+            &[Fr::from(1), Fr::from(5), Fr::from(7), Fr::from(35)],
+        );
 
         let r1 = small_fold_challenge::<PedersenCommitment<Bls12_381>>(b"acc", &u1, &u2);
         let r2 = small_fold_challenge::<PedersenCommitment<Bls12_381>>(b"acc", &u1, &u2);
@@ -1002,10 +1001,15 @@ mod tests {
 
     #[test]
     fn small_fold_challenge_is_ternary() {
-        let params =
-            crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"small-test", 4, 1);
-        let (u1, _) = make_instance(&params, &[Fr::from(1), Fr::from(2), Fr::from(3), Fr::from(6)]);
-        let (u2, _) = make_instance(&params, &[Fr::from(1), Fr::from(5), Fr::from(7), Fr::from(35)]);
+        let params = crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"small-test", 4, 1);
+        let (u1, _) = make_instance(
+            &params,
+            &[Fr::from(1), Fr::from(2), Fr::from(3), Fr::from(6)],
+        );
+        let (u2, _) = make_instance(
+            &params,
+            &[Fr::from(1), Fr::from(5), Fr::from(7), Fr::from(35)],
+        );
 
         let r = small_fold_challenge::<PedersenCommitment<Bls12_381>>(b"acc", &u1, &u2);
         let zero = Fr::zero();
@@ -1020,10 +1024,15 @@ mod tests {
 
     #[test]
     fn small_fold_challenge_changes_with_transcript() {
-        let params =
-            crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"small-test", 4, 1);
-        let (u1, _) = make_instance(&params, &[Fr::from(1), Fr::from(2), Fr::from(3), Fr::from(6)]);
-        let (u2, _) = make_instance(&params, &[Fr::from(1), Fr::from(5), Fr::from(7), Fr::from(35)]);
+        let params = crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"small-test", 4, 1);
+        let (u1, _) = make_instance(
+            &params,
+            &[Fr::from(1), Fr::from(2), Fr::from(3), Fr::from(6)],
+        );
+        let (u2, _) = make_instance(
+            &params,
+            &[Fr::from(1), Fr::from(5), Fr::from(7), Fr::from(35)],
+        );
 
         let r1 = small_fold_challenge::<PedersenCommitment<Bls12_381>>(b"acc-a", &u1, &u2);
         let r2 = small_fold_challenge::<PedersenCommitment<Bls12_381>>(b"acc-b", &u1, &u2);
@@ -1041,8 +1050,7 @@ mod tests {
 
     #[test]
     fn small_fold_challenge_distribution_is_reasonable() {
-        let params =
-            crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"dist-test", 4, 1);
+        let params = crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"dist-test", 4, 1);
         let mut counts = [0u32; 3]; // -1, 0, 1
 
         for i in 0..300 {
@@ -1098,7 +1106,13 @@ mod tests {
 
         // Batch fold.
         let (batch_u, batch_w, challenges, _) = batch_fold::<PedersenCommitment<Bls12_381>>(
-            &params, &l, &r, &o, &instances, &witnesses, b"batch-acc",
+            &params,
+            &l,
+            &r,
+            &o,
+            &instances,
+            &witnesses,
+            b"batch-acc",
         )
         .expect("batch_fold should succeed");
 
@@ -1123,7 +1137,10 @@ mod tests {
         }
 
         assert_eq!(batch_u, seq_u, "batch_fold must match sequential fold");
-        assert_eq!(batch_w, seq_w, "batch_fold witness must match sequential fold");
+        assert_eq!(
+            batch_w, seq_w,
+            "batch_fold witness must match sequential fold"
+        );
         assert_valid(&l, &r, &o, &params, &batch_u, &batch_w);
     }
 
@@ -1140,7 +1157,13 @@ mod tests {
         let (u, w_r) = make_instance_chain(&params, &w, k);
 
         let result = batch_fold::<PedersenCommitment<Bls12_381>>(
-            &params, &l, &r, &o, &[u.clone()], &[w_r.clone()], b"acc",
+            &params,
+            &l,
+            &r,
+            &o,
+            &[u.clone()],
+            &[w_r.clone()],
+            b"acc",
         );
         assert!(result.is_err(), "batch_fold must reject < 2 instances");
     }
@@ -1163,11 +1186,10 @@ mod tests {
             witnesses.push(w_r);
         }
 
-        let (_, _, challenges, cross_commits) =
-            batch_fold::<PedersenCommitment<Bls12_381>>(
-                &params, &l, &r, &o, &instances, &witnesses, b"acc",
-            )
-            .unwrap();
+        let (_, _, challenges, cross_commits) = batch_fold::<PedersenCommitment<Bls12_381>>(
+            &params, &l, &r, &o, &instances, &witnesses, b"acc",
+        )
+        .unwrap();
 
         assert_eq!(challenges.len(), 6, "7 instances → 6 challenges");
         assert_eq!(cross_commits.len(), 6, "7 instances → 6 cross-term commits");
@@ -1223,11 +1245,16 @@ mod tests {
         let (u1, w1_r) = make_instance_chain(&params, &w1, k);
         let (u2, w2_r) = make_instance_chain(&params, &w2, k);
 
-        let (folded_u, folded_w, challenges, _) =
-            batch_fold::<PedersenCommitment<Bls12_381>>(
-                &params, &l, &r, &o, &[u0, u1, u2], &[w0_r, w1_r, w2_r], b"golden-acc",
-            )
-            .unwrap();
+        let (folded_u, folded_w, challenges, _) = batch_fold::<PedersenCommitment<Bls12_381>>(
+            &params,
+            &l,
+            &r,
+            &o,
+            &[u0, u1, u2],
+            &[w0_r, w1_r, w2_r],
+            b"golden-acc",
+        )
+        .unwrap();
 
         // The folded instance must satisfy the relaxed equation.
         assert_valid(&l, &r, &o, &params, &folded_u, &folded_w);
@@ -1240,7 +1267,10 @@ mod tests {
 
         // Determinism: same inputs → same folded_u.
         let (folded_u2, _, _, _) = batch_fold::<PedersenCommitment<Bls12_381>>(
-            &params, &l, &r, &o,
+            &params,
+            &l,
+            &r,
+            &o,
             &[
                 make_instance_chain(&params, &w0, k).0,
                 make_instance_chain(&params, &w1, k).0,
@@ -1376,8 +1406,7 @@ mod tests {
         let k = 4;
         let n_wires = 1 + 3 * k;
         let (l, r, o) = chain_r1cs(k);
-        let params =
-            crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"ckpt", n_wires, k);
+        let params = crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"ckpt", n_wires, k);
         let mut rng = rand::thread_rng();
 
         let mut instances = Vec::new();
@@ -1391,12 +1420,23 @@ mod tests {
 
         let (folded_u, folded_w, checkpoints) =
             batch_fold_with_checkpoints::<PedersenCommitment<Bls12_381>>(
-                &params, &l, &r, &o, &instances, &witnesses, b"ckpt-acc", 3, 256,
+                &params,
+                &l,
+                &r,
+                &o,
+                &instances,
+                &witnesses,
+                b"ckpt-acc",
+                3,
+                256,
             )
             .expect("checkpoint should pass for valid instances");
 
         assert_valid(&l, &r, &o, &params, &folded_u, &folded_w);
-        assert!(!checkpoints.is_empty(), "should have at least one checkpoint");
+        assert!(
+            !checkpoints.is_empty(),
+            "should have at least one checkpoint"
+        );
         for ck in &checkpoints {
             assert!(ck.passed, "all checkpoints should pass");
         }
@@ -1411,16 +1451,31 @@ mod tests {
             crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"golden-ckpt", n_wires, k);
 
         let w0 = vec![
-            Fr::from(1u64), Fr::from(2u64), Fr::from(3u64), Fr::from(6u64),
-            Fr::from(4u64), Fr::from(5u64), Fr::from(20u64),
+            Fr::from(1u64),
+            Fr::from(2u64),
+            Fr::from(3u64),
+            Fr::from(6u64),
+            Fr::from(4u64),
+            Fr::from(5u64),
+            Fr::from(20u64),
         ];
         let w1 = vec![
-            Fr::from(1u64), Fr::from(7u64), Fr::from(8u64), Fr::from(56u64),
-            Fr::from(9u64), Fr::from(10u64), Fr::from(90u64),
+            Fr::from(1u64),
+            Fr::from(7u64),
+            Fr::from(8u64),
+            Fr::from(56u64),
+            Fr::from(9u64),
+            Fr::from(10u64),
+            Fr::from(90u64),
         ];
         let w2 = vec![
-            Fr::from(1u64), Fr::from(11u64), Fr::from(12u64), Fr::from(132u64),
-            Fr::from(13u64), Fr::from(14u64), Fr::from(182u64),
+            Fr::from(1u64),
+            Fr::from(11u64),
+            Fr::from(12u64),
+            Fr::from(132u64),
+            Fr::from(13u64),
+            Fr::from(14u64),
+            Fr::from(182u64),
         ];
 
         let (u0, w0_r) = make_instance_chain(&params, &w0, k);
@@ -1429,24 +1484,34 @@ mod tests {
 
         let (folded_u, _folded_w, checkpoints) =
             batch_fold_with_checkpoints::<PedersenCommitment<Bls12_381>>(
-                &params, &l, &r, &o,
+                &params,
+                &l,
+                &r,
+                &o,
                 &[u0.clone(), u1.clone(), u2.clone()],
                 &[w0_r, w1_r, w2_r],
-                b"golden-ckpt-acc", 2, 256,
+                b"golden-ckpt-acc",
+                2,
+                256,
             )
             .unwrap();
 
         // Determinism: same inputs → same checkpoints.
         let (folded_u2, _, checkpoints2) =
             batch_fold_with_checkpoints::<PedersenCommitment<Bls12_381>>(
-                &params, &l, &r, &o,
+                &params,
+                &l,
+                &r,
+                &o,
                 &[u0, u1, u2],
                 &[
                     make_instance_chain(&params, &w0, k).1,
                     make_instance_chain(&params, &w1, k).1,
                     make_instance_chain(&params, &w2, k).1,
                 ],
-                b"golden-ckpt-acc", 2, 256,
+                b"golden-ckpt-acc",
+                2,
+                256,
             )
             .unwrap();
 
@@ -1473,11 +1538,22 @@ mod tests {
 
         let (_folded_u, _folded_w, checkpoints) =
             batch_fold_with_checkpoints::<PedersenCommitment<Bls12_381>>(
-                &params, &l, &r, &o, &[u], &[w_r], b"ckpt-acc", 3, 256,
+                &params,
+                &l,
+                &r,
+                &o,
+                &[u],
+                &[w_r],
+                b"ckpt-acc",
+                3,
+                256,
             )
             .unwrap();
 
-        assert!(checkpoints.is_empty(), "single instance → no folds → no checkpoints");
+        assert!(
+            checkpoints.is_empty(),
+            "single instance → no folds → no checkpoints"
+        );
     }
 
     #[test]
@@ -1500,13 +1576,29 @@ mod tests {
 
         let (_folded_u, _folded_w, checkpoints) =
             batch_fold_with_checkpoints::<PedersenCommitment<Bls12_381>>(
-                &params, &l, &r, &o, &instances, &witnesses, b"ckpt-acc", 1, 256,
+                &params,
+                &l,
+                &r,
+                &o,
+                &instances,
+                &witnesses,
+                b"ckpt-acc",
+                1,
+                256,
             )
             .unwrap();
 
-        assert_eq!(checkpoints.len(), 4, "batch_size=1, 5 instances → 4 checkpoints");
+        assert_eq!(
+            checkpoints.len(),
+            4,
+            "batch_size=1, 5 instances → 4 checkpoints"
+        );
         for (i, ck) in checkpoints.iter().enumerate() {
-            assert_eq!(ck.n_challenges, 1, "checkpoint {} should have 1 challenge", i);
+            assert_eq!(
+                ck.n_challenges, 1,
+                "checkpoint {} should have 1 challenge",
+                i
+            );
             assert!(ck.passed);
         }
     }
@@ -1531,11 +1623,23 @@ mod tests {
 
         let (_folded_u, _folded_w, checkpoints) =
             batch_fold_with_checkpoints::<PedersenCommitment<Bls12_381>>(
-                &params, &l, &r, &o, &instances, &witnesses, b"ckpt-acc", 100, 256,
+                &params,
+                &l,
+                &r,
+                &o,
+                &instances,
+                &witnesses,
+                b"ckpt-acc",
+                100,
+                256,
             )
             .unwrap();
 
-        assert_eq!(checkpoints.len(), 1, "batch_size=100, 3 instances → 1 checkpoint");
+        assert_eq!(
+            checkpoints.len(),
+            1,
+            "batch_size=100, 3 instances → 1 checkpoint"
+        );
         assert_eq!(checkpoints[0].n_challenges, 2);
         assert!(checkpoints[0].passed);
     }
@@ -1549,7 +1653,15 @@ mod tests {
             crate::commitment::PedersenParams::<Bls12_381>::from_seed(b"ckpt-empty", n_wires, k);
 
         let result = batch_fold_with_checkpoints::<PedersenCommitment<Bls12_381>>(
-            &params, &l, &r, &o, &[], &[], b"ckpt-acc", 3, 256,
+            &params,
+            &l,
+            &r,
+            &o,
+            &[],
+            &[],
+            b"ckpt-acc",
+            3,
+            256,
         );
         assert!(result.is_err(), "empty instances should be rejected");
     }
@@ -1567,7 +1679,15 @@ mod tests {
         let (u, w_r) = make_instance_chain(&params, &w, k);
 
         let result = batch_fold_with_checkpoints::<PedersenCommitment<Bls12_381>>(
-            &params, &l, &r, &o, &[u], &[w_r], b"ckpt-acc", 0, 256,
+            &params,
+            &l,
+            &r,
+            &o,
+            &[u],
+            &[w_r],
+            b"ckpt-acc",
+            0,
+            256,
         );
         assert!(result.is_err(), "batch_size=0 should be rejected");
     }
@@ -1592,13 +1712,29 @@ mod tests {
 
         let (_, _, checkpoints_small) =
             batch_fold_with_checkpoints::<PedersenCommitment<Bls12_381>>(
-                &params, &l, &r, &o, &instances, &witnesses, b"ckpt-acc", 2, 256,
+                &params,
+                &l,
+                &r,
+                &o,
+                &instances,
+                &witnesses,
+                b"ckpt-acc",
+                2,
+                256,
             )
             .unwrap();
 
         let (_, _, checkpoints_large) =
             batch_fold_with_checkpoints::<PedersenCommitment<Bls12_381>>(
-                &params, &l, &r, &o, &instances, &witnesses, b"ckpt-acc", 5, 256,
+                &params,
+                &l,
+                &r,
+                &o,
+                &instances,
+                &witnesses,
+                b"ckpt-acc",
+                5,
+                256,
             )
             .unwrap();
 

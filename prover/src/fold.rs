@@ -152,10 +152,7 @@ mod tests {
                     w_commit: CS::commit_witness(params, w),
                     e_commit: CS::commit_error(params, &e),
                 },
-                RelaxedR1csWitness {
-                    w: w.to_vec(),
-                    e,
-                },
+                RelaxedR1csWitness { w: w.to_vec(), e },
             )
         }
 
@@ -164,10 +161,8 @@ mod tests {
         let mut w_acc = w0.clone();
         let mut acc: Vec<u8> = b"chain".to_vec();
         for (a, b) in [(7u64, 42u64), (11u64, 462u64), (13u64, 6006u64)] {
-            let (u_step, w_step) = mk::<CS>(
-                &params,
-                &[S::one(), S::from(a), S::from(b / a), S::from(b)],
-            );
+            let (u_step, w_step) =
+                mk::<CS>(&params, &[S::one(), S::from(a), S::from(b / a), S::from(b)]);
             let chi = <CS as FoldProtocol>::fold_challenge(&acc, &u_acc, &u_step);
             assert!(
                 chi == -S::one() || chi == S::zero() || chi == S::one(),
@@ -217,10 +212,22 @@ mod tests {
             w_commit: CS::commit_witness(&params, &w2),
             e_commit: CS::commit_error(&params, &e),
         };
-        let w1 = RelaxedR1csWitness { w: w1, e: e.clone() };
+        let w1 = RelaxedR1csWitness {
+            w: w1,
+            e: e.clone(),
+        };
         let w2 = RelaxedR1csWitness { w: w2, e: e };
         let (u3, w3, _cross) = crate::nifs::fold_with_log::<CS>(
-            &params, &l, &r, &o, &u1, &w1, &u2, &w2, -S::one(), false,
+            &params,
+            &l,
+            &r,
+            &o,
+            &u1,
+            &w1,
+            &u2,
+            &w2,
+            -S::one(),
+            false,
         );
         // fold_with_log now routes Module-SIS through fold_ring_residue
         // (which folds as [0,q) residues), so the homomorphic commitment
@@ -281,10 +288,23 @@ mod tests {
             w_commit: CS::commit_witness(&params, &w2),
             e_commit: CS::commit_error(&params, &e),
         };
-        let w1 = RelaxedR1csWitness { w: w1, e: e.clone() };
+        let w1 = RelaxedR1csWitness {
+            w: w1,
+            e: e.clone(),
+        };
         let w2 = RelaxedR1csWitness { w: w2, e: e };
         let (u3, w3, _cross) = crate::nifs::fold_ring_residue::<CS>(
-            &params, &l, &r, &o, &u1, &w1, &u2, &w2, -S::one(), q, false,
+            &params,
+            &l,
+            &r,
+            &o,
+            &u1,
+            &w1,
+            &u2,
+            &w2,
+            -S::one(),
+            q,
+            false,
         );
         // The folded witness here is `w1 − w2` mod q = [0, q−5, q−3, q−36];
         // a fresh commitment of those residues equals the folded commitment.
@@ -304,8 +324,7 @@ mod tests {
             crate::module_sis::qsub(&S::from(3), &S::from(6), q),
         ];
         assert_eq!(
-            u3.x,
-            expected_x,
+            u3.x, expected_x,
             "folded public input must be a residue (got {:?})",
             u3.x
         );
@@ -372,7 +391,8 @@ mod tests {
             )
         }
 
-        let (mut u_acc, mut w_acc) = mk::<CS>(&params, &[S::one(), S::from(2), S::from(3), S::from(6)]);
+        let (mut u_acc, mut w_acc) =
+            mk::<CS>(&params, &[S::one(), S::from(2), S::from(3), S::from(6)]);
         let mut acc: Vec<u8> = b"chain".to_vec();
         let mut steps = [(7u64, 42u64), (11u64, 462u64), (13u64, 6006u64)];
         let mut prev = 6u64;
@@ -381,7 +401,8 @@ mod tests {
             prev = *b;
         }
         for (a, b) in steps.into_iter().take(2) {
-            let (u_step, w_step) = mk::<CS>(&params, &[S::one(), S::from(a), S::from(b / a), S::from(b)]);
+            let (u_step, w_step) =
+                mk::<CS>(&params, &[S::one(), S::from(a), S::from(b / a), S::from(b)]);
             let chi = <CS as FoldProtocol>::fold_challenge(&acc, &u_acc, &u_step);
             assert!(
                 chi == -S::one() || chi == S::zero() || chi == S::one(),

@@ -44,7 +44,10 @@ pub trait NovaCurve:
     /// arkworks in the `native` feature tests, so enabling it cannot change
     /// observable outputs — only speed.
     #[allow(unused_variables)]
-    fn native_msm(points: &[Self::G1Affine], scalars: &[Self::ScalarField]) -> Option<Self::G1Affine> {
+    fn native_msm(
+        points: &[Self::G1Affine],
+        scalars: &[Self::ScalarField],
+    ) -> Option<Self::G1Affine> {
         None
     }
 }

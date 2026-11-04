@@ -843,8 +843,8 @@ pub mod codec {
     pub fn windows_proof_decode<F: PrimeField>(
         bytes: &[u8],
     ) -> Result<super::WindowsProofSet, Box<dyn Error>> {
-        let d: WindowsProofCbor = ciborium::from_reader(bytes)
-            .map_err(|e| format!("invalid CBOR window proof: {e}"))?;
+        let d: WindowsProofCbor =
+            ciborium::from_reader(bytes).map_err(|e| format!("invalid CBOR window proof: {e}"))?;
         check_version(d.v)?;
         let [n_wires, n_constraints, n_pub_out, n_pub_in] = d.dims.0;
         Ok(super::WindowsProofSet {
@@ -1379,14 +1379,7 @@ where
 
     let hash = acc_hash.ok_or("no steps to fold")?;
     let (final_u, final_w, checkpoints) = nifs::batch_fold_with_checkpoints::<CS>(
-        &params,
-        &circuit.l,
-        &circuit.r,
-        &circuit.o,
-        &instances,
-        &witnesses,
-        &hash,
-        batch_size,
+        &params, &circuit.l, &circuit.r, &circuit.o, &instances, &witnesses, &hash, batch_size,
         bound_bits,
     )?;
 
@@ -1403,8 +1396,8 @@ where
         let step_w = &witnesses[i];
         let challenge = nifs::small_fold_challenge::<CS>(&running_hash, &acc_u, step_u);
         let (u3, w3, cross_commit) = nifs::fold_with_log::<CS>(
-            &params, &circuit.l, &circuit.r, &circuit.o,
-            &acc_u, &acc_w, step_u, step_w, challenge, false,
+            &params, &circuit.l, &circuit.r, &circuit.o, &acc_u, &acc_w, step_u, step_w, challenge,
+            false,
         );
         fold_log.push(FoldLogEntry::<CS> {
             acc: acc_u.clone(),
@@ -1520,8 +1513,7 @@ where
     let c = load_circuit::<C>(circuit)?;
     check_step_circuit::<C>(&c)?;
 
-    let folded =
-        fold_nifs_batch::<C, CS>(circuit, steps, opts, sis_param, batch_size, bound_bits)?;
+    let folded = fold_nifs_batch::<C, CS>(circuit, steps, opts, sis_param, batch_size, bound_bits)?;
     let mut rng = rand::thread_rng();
     let cproof = prove_sumcheck_compression_opt::<C, CS>(&c, &folded, &mut rng, opts)?;
 
@@ -3419,10 +3411,7 @@ pub fn run_compress_level1_opt<C: NovaCurve, CS: CommitmentScheme<Scalar = Scala
 }
 
 /// Like [`run_compress_level1_opt`] but uses batch-fold with checkpoints.
-pub fn run_compress_level1_batch_opt<
-    C: NovaCurve,
-    CS: CommitmentScheme<Scalar = ScalarField<C>>,
->(
+pub fn run_compress_level1_batch_opt<C: NovaCurve, CS: CommitmentScheme<Scalar = ScalarField<C>>>(
     circuit: &Path,
     steps: &Path,
     out: &Path,
@@ -3439,8 +3428,7 @@ where
     let c = load_circuit::<C>(circuit)?;
     check_step_circuit::<C>(&c)?;
 
-    let folded =
-        fold_nifs_batch::<C, CS>(circuit, steps, opts, sis_param, batch_size, bound_bits)?;
+    let folded = fold_nifs_batch::<C, CS>(circuit, steps, opts, sis_param, batch_size, bound_bits)?;
     let l1 = prove_level1::<C, CS>(&c, &folded, opts, norm_mode, norm_bits)?;
 
     let cbor = codec::level1_proof_encode::<ScalarField<C>>(&l1)
@@ -4838,17 +4826,11 @@ mod tests {
         let bytes = l1.to_cbor::<Fr>().unwrap();
         let decoded = Level1SlimProof::from_cbor::<Fr>(&bytes).unwrap();
         assert_eq!(
-            decoded
-                .aiken_opening
-                .as_ref()
-                .map(|o| &o.com_w_hash),
+            decoded.aiken_opening.as_ref().map(|o| &o.com_w_hash),
             Some(&opening.com_w_hash)
         );
         assert_eq!(
-            decoded
-                .aiken_opening
-                .as_ref()
-                .map(|o| &o.com_e_hash),
+            decoded.aiken_opening.as_ref().map(|o| &o.com_e_hash),
             Some(&opening.com_e_hash)
         );
     }
@@ -5178,7 +5160,8 @@ mod tests {
         // (`verifies_rebinding() == true`), final instance must re-commit to
         // the folded residue witness.
         let c = load_circuit::<C>(&r1cs_path).unwrap();
-        let l1 = prove_level1::<C, CS>(&c, &folded, OptFlags::NONE, norm::NormMode::None, 64).unwrap();
+        let l1 =
+            prove_level1::<C, CS>(&c, &folded, OptFlags::NONE, norm::NormMode::None, 64).unwrap();
         let vout = verify_full::<C, CS>(
             &folded.bundle,
             &l1,
@@ -5195,9 +5178,12 @@ mod tests {
 
         // The ring fold must still produce a canonical-residue public input.
         for xi in &folded.final_instance.x {
-            let q = <CS as commitment::CommitmentScheme>::ring_modulus(
-                &CS::params_from_seed(NIFS_PARAMS_SEED, 4, 1, m),
-            )
+            let q = <CS as commitment::CommitmentScheme>::ring_modulus(&CS::params_from_seed(
+                NIFS_PARAMS_SEED,
+                4,
+                1,
+                m,
+            ))
             .unwrap();
             assert!(
                 crate::module_sis::is_canonical_lift(xi, q),

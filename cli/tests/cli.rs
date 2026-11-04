@@ -1720,8 +1720,7 @@ fn module_sis_commitment_chain_windows_end_to_end() {
     }
 
     let ms = ["--commitment", "module-sis", "--module-sis-params", "1"];
-    let (bundle_file, proof_file) =
-        e2e_windows_flow("bn254", &ms, r1cs.path(), steps_dir.path());
+    let (bundle_file, proof_file) = e2e_windows_flow("bn254", &ms, r1cs.path(), steps_dir.path());
 
     // Tampering the bundle's instance must fail verification.
     let mut tampered: prover::NifsBundle =
@@ -1808,8 +1807,7 @@ fn module_sis_commitment_chain_windows_explicit_end_to_end() {
     }
 
     let ms = ["--commitment", "module-sis", "--module-sis-params", "1"];
-    let (bundle_file, proof_file) =
-        e2e_windows_flow("bn254", &ms, r1cs.path(), steps_dir.path());
+    let (bundle_file, proof_file) = e2e_windows_flow("bn254", &ms, r1cs.path(), steps_dir.path());
 
     // 4. tampering the bundle's instance must fail verification even for the
     //    ring-domain window-model harness.
@@ -2037,8 +2035,20 @@ fn cip197_windows_e2e_for_sis() {
     let (bundle_b, proof_b) = e2e_windows_flow("bls12-381", &sis, r1cs.path(), other_dir.path());
 
     // Binding: a window proof is rejected against a bundle it was not made for.
-    assert_windows_rejected("bls12-381", &sis, bundle_a.path(), proof_b.path(), r1cs.path());
-    assert_windows_rejected("bls12-381", &sis, bundle_b.path(), proof_a.path(), r1cs.path());
+    assert_windows_rejected(
+        "bls12-381",
+        &sis,
+        bundle_a.path(),
+        proof_b.path(),
+        r1cs.path(),
+    );
+    assert_windows_rejected(
+        "bls12-381",
+        &sis,
+        bundle_b.path(),
+        proof_a.path(),
+        r1cs.path(),
+    );
 }
 
 /// `--windows` conflicts with `--slim` and `--level1` at the CLI level.

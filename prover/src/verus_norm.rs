@@ -12,8 +12,8 @@
 
 #![cfg(feature = "verus")]
 
+use vstd::arithmetic::power2::{lemma_pow2_pos, lemma_pow2_strictly_increases, pow2};
 use vstd::prelude::*;
-use vstd::arithmetic::power2::{pow2, lemma_pow2_pos, lemma_pow2_strictly_increases};
 
 verus! {
 

@@ -52,9 +52,15 @@ fn time_native(points: &[G1Affine], scalars: &[Fr]) -> Option<f64> {
     }
     // parity check against arkworks so a fast-but-wrong backend cannot win
     let out = prover::native_msm::native_msm_g1(points, scalars)?;
-    let reference =
-        G1Affine::from(<ark_bls12_381::G1Projective as VariableBaseMSM>::msm(points, scalars).unwrap());
-    assert_eq!(out, reference, "native MSM disagrees with arkworks at n={}", points.len());
+    let reference = G1Affine::from(
+        <ark_bls12_381::G1Projective as VariableBaseMSM>::msm(points, scalars).unwrap(),
+    );
+    assert_eq!(
+        out,
+        reference,
+        "native MSM disagrees with arkworks at n={}",
+        points.len()
+    );
     Some(best)
 }
 
@@ -64,7 +70,9 @@ fn main() {
         .filter_map(|a| a.parse().ok())
         .collect();
     let sizes = if sizes.is_empty() {
-        vec![15, 100, 500, 1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 65_536]
+        vec![
+            15, 100, 500, 1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 65_536,
+        ]
     } else {
         sizes
     };

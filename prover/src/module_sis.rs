@@ -69,7 +69,9 @@ use std::io::{Read, Write};
 use std::marker::PhantomData;
 
 use ark_ff::{BigInteger, PrimeField};
-use ark_serialize::{CanonicalDeserialize, CanonicalSerialize, SerializationError, Valid, Compress};
+use ark_serialize::{
+    CanonicalDeserialize, CanonicalSerialize, Compress, SerializationError, Valid,
+};
 use blake2::{Blake2b512, Digest};
 
 use crate::commitment::CommitmentScheme;
@@ -445,21 +447,32 @@ pub struct Rq {
 impl Rq {
     /// The zero ring element for ring `(n, q)`.
     pub fn zero(n: usize, q: u64) -> Self {
-        Self { n, q, coeffs: vec![0; n] }
+        Self {
+            n,
+            q,
+            coeffs: vec![0; n],
+        }
     }
 
     /// Build a ring element from already-reduced coefficients.
     pub fn from_coeffs(coeffs: Vec<u64>, q: u64) -> Self {
         let n = coeffs.len();
         assert!(n > 0, "ring element must have at least one coefficient");
-        debug_assert!(coeffs.iter().all(|&c| c < q), "coefficients must be reduced mod q");
+        debug_assert!(
+            coeffs.iter().all(|&c| c < q),
+            "coefficients must be reduced mod q"
+        );
         Self { n, q, coeffs }
     }
 
     /// Additive inverse.
     pub fn neg(&self) -> Self {
         let coeffs = self.coeffs.iter().map(|&c| (self.q - c) % self.q).collect();
-        Self { n: self.n, q: self.q, coeffs }
+        Self {
+            n: self.n,
+            q: self.q,
+            coeffs,
+        }
     }
 
     /// Addition in `R_q`.
@@ -472,7 +485,11 @@ impl Rq {
             .zip(&other.coeffs)
             .map(|(&a, &b)| (a + b) % self.q)
             .collect();
-        Self { n: self.n, q: self.q, coeffs }
+        Self {
+            n: self.n,
+            q: self.q,
+            coeffs,
+        }
     }
 
     /// Multiplication by an integer scalar modulo `q`.
@@ -482,7 +499,11 @@ impl Rq {
             .iter()
             .map(|&c| ((c as u128 * s as u128) % self.q as u128) as u64)
             .collect();
-        Self { n: self.n, q: self.q, coeffs }
+        Self {
+            n: self.n,
+            q: self.q,
+            coeffs,
+        }
     }
 
     /// Negacyclic multiplication in `R_q`: reduce modulo `x^n + 1`.
@@ -507,7 +528,11 @@ impl Rq {
             }
             coeffs.push(v.rem_euclid(self.q as i128) as u64);
         }
-        Self { n: self.n, q: self.q, coeffs }
+        Self {
+            n: self.n,
+            q: self.q,
+            coeffs,
+        }
     }
 }
 
@@ -708,7 +733,11 @@ pub fn embed_scalars<C: NovaCurve>(values: &[ScalarField<C>], n: usize, q: u64) 
         let mut coeffs = Vec::with_capacity(n);
         for k in 0..n {
             let i = b * n + k;
-            coeffs.push(if i < values.len() { field_mod_q(&values[i], q) } else { 0 });
+            coeffs.push(if i < values.len() {
+                field_mod_q(&values[i], q)
+            } else {
+                0
+            });
         }
         blocks.push(Rq::from_coeffs(coeffs, q));
     }
@@ -776,7 +805,12 @@ fn derive_ring(seed: &[u8], domain: &[u8], i: u64, j: u64, n: usize, q: u64) -> 
 }
 
 /// Derive the full matrix `A` from a seed with a domain-separation label.
-fn derive_matrix(seed: &[u8], domain: &[u8], base: ModuleSisParams, nblocks: usize) -> Vec<Vec<Rq>> {
+fn derive_matrix(
+    seed: &[u8],
+    domain: &[u8],
+    base: ModuleSisParams,
+    nblocks: usize,
+) -> Vec<Vec<Rq>> {
     let n = base.n as usize;
     let q = base.q;
     let d = base.d as usize;
@@ -798,13 +832,22 @@ impl ModuleSisCommitParams {
     /// indexes produce identical matrices.
     pub fn from_seed(seed: &[u8], n_wires: usize, n_constraints: usize, index: usize) -> Self {
         let base = ModuleSisParams::ALL[index % ModuleSisParams::ALL.len()];
-        assert!(base.validate().is_ok(), "selected parameter set must validate");
+        assert!(
+            base.validate().is_ok(),
+            "selected parameter set must validate"
+        );
         let n = base.n as usize;
         let nblocks_w = n_wires.div_ceil(n).max(1);
         let nblocks_e = n_constraints.div_ceil(n).max(1);
         let a_w = derive_matrix(seed, b"module-sis-w", base, nblocks_w);
         let a_e = derive_matrix(seed, b"module-sis-e", base, nblocks_e);
-        Self { base, a_w, a_e, nblocks_w, nblocks_e }
+        Self {
+            base,
+            a_w,
+            a_e,
+            nblocks_w,
+            nblocks_e,
+        }
     }
 
     /// Number of ring elements in a commitment (`d`).
@@ -1007,7 +1050,11 @@ mod tests {
     fn all_sets_have_positive_commitment_size() {
         for params in ModuleSisParams::ALL {
             let size = params.commitment_size();
-            assert!(size > 0, "{} commitment size must be positive", params.label());
+            assert!(
+                size > 0,
+                "{} commitment size must be positive",
+                params.label()
+            );
         }
     }
 
@@ -1049,7 +1096,10 @@ mod tests {
             1024,
             Q_L1,
         );
-        assert!(!result.is_short, "full-field challenge must blow up quickly");
+        assert!(
+            !result.is_short,
+            "full-field challenge must blow up quickly"
+        );
     }
 
     #[test]
@@ -1079,12 +1129,7 @@ mod tests {
     fn ternary_254_folds_exceeds_q() {
         // With β = 2^10 and q ≈ 2^23, ternary challenges exceed q/2
         // after a modest number of folds because error growth is quadratic.
-        let result = simulate_norm_growth(
-            254,
-            SmallChallengeSet::Ternary,
-            1024,
-            Q_L1,
-        );
+        let result = simulate_norm_growth(254, SmallChallengeSet::Ternary, 1024, Q_L1);
         assert!(
             !result.is_short,
             "254 ternary folds must exceed SIS bound (demonstrates need for checkpoints)"
@@ -1100,10 +1145,7 @@ mod tests {
         );
         // With β = 2^10 and q ≈ 2^23, the checkpoint interval is
         // ~1 fold under the worst-case cross-term bound (18·β²+6·β > q/2).
-        assert!(
-            interval > 0,
-            "checkpoint interval must be positive"
-        );
+        assert!(interval > 0, "checkpoint interval must be positive");
         assert!(
             interval < 254,
             "checkpoint interval must be < 254 for Conservative-I"
@@ -1112,11 +1154,7 @@ mod tests {
 
     #[test]
     fn balanced_i_allows_more_folds_than_conservative_i() {
-        let int_balanced = recommended_checkpoint_interval(
-            SmallChallengeSet::Ternary,
-            1024,
-            Q_L1,
-        );
+        let int_balanced = recommended_checkpoint_interval(SmallChallengeSet::Ternary, 1024, Q_L1);
         // Both use same q and β, so interval should be similar.
         // The difference is commitment size, not norm budget.
         assert!(int_balanced > 0);
@@ -1142,16 +1180,9 @@ mod tests {
 
     #[test]
     fn uniform_bound_1_allows_more_folds_than_ternary() {
-        let int_ternary = recommended_checkpoint_interval(
-            SmallChallengeSet::Ternary,
-            1024,
-            Q_L1,
-        );
-        let int_uniform_1 = recommended_checkpoint_interval(
-            SmallChallengeSet::Uniform { bound: 1 },
-            1024,
-            Q_L1,
-        );
+        let int_ternary = recommended_checkpoint_interval(SmallChallengeSet::Ternary, 1024, Q_L1);
+        let int_uniform_1 =
+            recommended_checkpoint_interval(SmallChallengeSet::Uniform { bound: 1 }, 1024, Q_L1);
         assert!(
             int_uniform_1 >= int_ternary,
             "uniform bound=1 (max_abs=1, same as ternary) should match or exceed ternary"
@@ -1252,7 +1283,10 @@ mod tests {
         assert_eq!(a.add(&b).coeffs, vec![6, 8, 10, 12]);
         assert_eq!(a.scalar_mul(10).coeffs, vec![10, 20, 30, 40]);
         // Reduce mod q.
-        assert_eq!(a.add(&a).add(&a).add(&a).add(&a).coeffs, vec![5, 10, 15, 20]);
+        assert_eq!(
+            a.add(&a).add(&a).add(&a).add(&a).coeffs,
+            vec![5, 10, 15, 20]
+        );
     }
 
     #[test]
@@ -1295,7 +1329,10 @@ mod tests {
         let c2 = Vec::<Rq>::deserialize_compressed(&buf[..]).unwrap();
         assert_eq!(c, c2);
         // ark serializes Vec<T> with a u64 length prefix (8 bytes).
-        let elems: usize = c2.iter().map(|r| r.serialized_size(ark_serialize::Compress::Yes)).sum();
+        let elems: usize = c2
+            .iter()
+            .map(|r| r.serialized_size(ark_serialize::Compress::Yes))
+            .sum();
         assert_eq!(buf.len(), elems + 8);
     }
 
@@ -1304,8 +1341,7 @@ mod tests {
     #[test]
     fn module_sis_commit_deterministic() {
         let params = toy_params(b"seed", 2);
-        let v: Vec<Fr> =
-            (1..=8).map(Fr::from).collect();
+        let v: Vec<Fr> = (1..=8).map(Fr::from).collect();
         let c1 = ModuleSisCommitment::<crate::curve::Bls12_381>::commit_witness(&params, &v);
         let c2 = ModuleSisCommitment::<crate::curve::Bls12_381>::commit_witness(&params, &v);
         assert_eq!(c1, c2);
@@ -1315,11 +1351,13 @@ mod tests {
     #[test]
     fn module_sis_commit_witness_and_error_differ() {
         let params = toy_params(b"seed", 2);
-        let v: Vec<Fr> =
-            (1..=8).map(Fr::from).collect();
+        let v: Vec<Fr> = (1..=8).map(Fr::from).collect();
         let cw = ModuleSisCommitment::<crate::curve::Bls12_381>::commit_witness(&params, &v);
         let ce = ModuleSisCommitment::<crate::curve::Bls12_381>::commit_error(&params, &v);
-        assert_ne!(cw, ce, "domain-separated matrices must give distinct commitments");
+        assert_ne!(
+            cw, ce,
+            "domain-separated matrices must give distinct commitments"
+        );
     }
 
     #[test]
@@ -1339,16 +1377,20 @@ mod tests {
         let sum: Vec<Rq> = s1.iter().zip(&s2).map(|(a, b)| a.add(b)).collect();
         let csum = mat_vec_mul(&params.a_w, &sum);
         let added = ModuleSisCommitment::<crate::curve::Bls12_381>::add(&c1, &c2);
-        assert_eq!(added, csum, "commitment must be additively homomorphic over R_q");
+        assert_eq!(
+            added, csum,
+            "commitment must be additively homomorphic over R_q"
+        );
 
         let scalar = 5u64;
         let rs: Vec<Rq> = s1.iter().map(|a| a.scalar_mul(scalar)).collect();
         let c_rs = mat_vec_mul(&params.a_w, &rs);
-        let scaled = ModuleSisCommitment::<crate::curve::Bls12_381>::scalar_mul(
-            &c1,
-            &Fr::from(scalar),
+        let scaled =
+            ModuleSisCommitment::<crate::curve::Bls12_381>::scalar_mul(&c1, &Fr::from(scalar));
+        assert_eq!(
+            scaled, c_rs,
+            "commitment must be homomorphic under ring scalars"
         );
-        assert_eq!(scaled, c_rs, "commitment must be homomorphic under ring scalars");
     }
 
     #[test]
@@ -1366,8 +1408,7 @@ mod tests {
         // Distinct seeds ⇒ distinct matrices ⇒ (w.h.p.) distinct commitments.
         let params_a = toy_params(b"alpha", 2);
         let params_b = toy_params(b"beta", 2);
-        let v: Vec<Fr> =
-            (1..=8).map(Fr::from).collect();
+        let v: Vec<Fr> = (1..=8).map(Fr::from).collect();
         let ca = ModuleSisCommitment::<crate::curve::Bls12_381>::commit_witness(&params_a, &v);
         let cb = ModuleSisCommitment::<crate::curve::Bls12_381>::commit_witness(&params_b, &v);
         assert_ne!(ca, cb, "different seeds must give different commitments");
@@ -1404,7 +1445,11 @@ mod tests {
                     (0..n)
                         .map(|k| {
                             let i = b * n + k;
-                            if i < coeffs.len() { coeffs[i] } else { 0 }
+                            if i < coeffs.len() {
+                                coeffs[i]
+                            } else {
+                                0
+                            }
                         })
                         .collect(),
                     q,
@@ -1417,9 +1462,12 @@ mod tests {
     fn balanced_i_commitment_serialized_size_within_5kib() {
         // PQ-GAP acceptance: commitment size ≤ 5 KiB for the default set.
         let params = ModuleSisCommitParams::from_seed(b"size", 24, 24, 1); // Balanced-I
-        assert!(params.commitment_size() <= 5 * 1024, "est. size {} B must be ≤ 5 KiB", params.commitment_size());
-        let v: Vec<Fr> =
-            (1..=24).map(Fr::from).collect();
+        assert!(
+            params.commitment_size() <= 5 * 1024,
+            "est. size {} B must be ≤ 5 KiB",
+            params.commitment_size()
+        );
+        let v: Vec<Fr> = (1..=24).map(Fr::from).collect();
         let c = ModuleSisCommitment::<crate::curve::Bls12_381>::commit_witness(&params, &v);
         let mut buf = Vec::new();
         c.serialize_compressed(&mut buf).unwrap();

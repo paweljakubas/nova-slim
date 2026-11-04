@@ -96,7 +96,7 @@ fn encode_g1(p: &G1Affine) -> G1Bytes {
         out.b[FP_BYTES..].copy_from_slice(&fq_to_be_bytes(&y));
     }
     /* `AffineRepr::xy()` returns None for the identity; the all-zero encoding
-       is exactly what the C side skips. */
+    is exactly what the C side skips. */
     out
 }
 
@@ -240,19 +240,21 @@ mod tests {
 
     #[test]
     fn header_macros_match_rust_widths() {
-        assert_eq!(parse_macro("NOVA_BACKEND_MODULE_VERSION"), Some(MODULE_VERSION as usize));
+        assert_eq!(
+            parse_macro("NOVA_BACKEND_MODULE_VERSION"),
+            Some(MODULE_VERSION as usize)
+        );
         assert_eq!(parse_macro("NOVA_BACKEND_FR_BYTES"), Some(FR_BYTES));
         assert_eq!(parse_macro("NOVA_BACKEND_FP_BYTES"), Some(FP_BYTES));
-        assert_eq!(parse_macro("NOVA_BACKEND_G1_AFFINE_BYTES"), Some(G1_AFFINE_BYTES));
+        assert_eq!(
+            parse_macro("NOVA_BACKEND_G1_AFFINE_BYTES"),
+            Some(G1_AFFINE_BYTES)
+        );
     }
 
     #[test]
     fn header_declares_the_functions_we_bind() {
-        for sig in [
-            "nova_backend_version",
-            "nova_backend_flavor",
-            "nova_msm_g1",
-        ] {
+        for sig in ["nova_backend_version", "nova_backend_flavor", "nova_msm_g1"] {
             assert!(
                 HEADER.contains(sig),
                 "header no longer declares {sig}, but native_msm.rs binds it"
@@ -281,6 +283,9 @@ mod tests {
             None
         }
         assert_eq!(parse_enum("NOVA_BACKEND_OK"), Some(STATUS_OK));
-        assert_eq!(parse_enum("NOVA_BACKEND_INFINITY_OUTPUT"), Some(STATUS_INFINITY_OUTPUT));
+        assert_eq!(
+            parse_enum("NOVA_BACKEND_INFINITY_OUTPUT"),
+            Some(STATUS_INFINITY_OUTPUT)
+        );
     }
 }

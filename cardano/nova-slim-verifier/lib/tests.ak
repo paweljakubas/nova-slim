@@ -8,8 +8,8 @@ use norm.{
 }
 use verifier.{
   NifsBundle, NovaSlimDatum, OpeningProof, RoundPoly, SlimProof,
-  derive_challenges, opening_leaf, opening_root, verify_slim,
-  verify_slim_level1, verify_slim_level1_with_norm, verify_slim_with_norm,
+  derive_challenges, opening_leaf, opening_root, verify_slim, verify_slim_level1,
+  verify_slim_level1_with_norm, verify_slim_with_norm,
 }
 
 /// Field prime, mirrored from verifier.ak so well-formed test transcripts are
@@ -273,7 +273,8 @@ test single_wrong_challenge_rejected() {
   let proof = well_formed_proof(3, 5, 2)
   when proof.challenges is {
     [first, second, third] -> {
-      let tampered = SlimProof { ..proof, challenges: [first, second, third + 1] }
+      let tampered =
+        SlimProof { ..proof, challenges: [first, second, third + 1] }
       !verify_slim(test_bundle(), tampered)
     }
     _ -> False
@@ -373,11 +374,11 @@ test fs_tampered_transcript_hash_fails(
   // therefore changes the re-derived challenges and must be rejected.
   let (a, b, c) = abc
   let proof = well_formed_proof(a, b, c)
-  let other = NifsBundle {
-    ..test_bundle(),
-    transcript_hash:
-      #"abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1235",
-  }
+  let other =
+    NifsBundle {
+      ..test_bundle(),
+      transcript_hash: #"abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1234abcd1235",
+    }
   !verify_slim(other, proof)
 }
 
@@ -386,11 +387,11 @@ test fs_tampered_commit_modifies_derived_challenges_rejected() {
   // Fiat-Shamir derivation, so a bundle whose com hashes differ only by the
   // opening roots must derive the *same* challenges as test_bundle().
   let proof = well_formed_proof(2, 3, 5)
-  let other = NifsBundle {
-    ..test_bundle(),
-    com_e_hash:
-      #"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
-  }
+  let other =
+    NifsBundle {
+      ..test_bundle(),
+      com_e_hash: #"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+    }
   derive_challenges(other, proof.rounds, proof.public_input) == proof.challenges
 }
 
@@ -582,7 +583,8 @@ test datum_with_norm_accepts() {
 /// WithNorm datum but bad norm: must be rejected.
 test datum_with_norm_rejects_bad_norm() {
   let proof = well_formed_proof(3, 5, 2)
-  let bad_norm = NormRecord { mode: NormMode.NormNone, bound_bits: 8, steps: [] }
+  let bad_norm =
+    NormRecord { mode: NormMode.NormNone, bound_bits: 8, steps: [] }
   let datum = NovaSlimDatum.WithNorm(test_bundle(), bad_norm)
   when datum is {
     NovaSlimDatum.WithNorm(bundle, norm) ->
@@ -601,8 +603,9 @@ test datum_with_norm_rejects_bad_norm() {
 test golden_derive_single_round() {
   // A single round with fixed evals.
   let rounds = [RoundPoly { eval_at_0: 1, eval_at_1: 2, eval_at_2: 3 }]
-  derive_challenges(test_bundle(), rounds, #"00") ==
-    [26431810460542350328225393435127278891560367633488502080741380211698890681653]
+  derive_challenges(test_bundle(), rounds, #"00") == [
+    26431810460542350328225393435127278891560367633488502080741380211698890681653,
+  ]
 }
 
 test golden_derive_four_zero_rounds() {
@@ -665,18 +668,19 @@ test golden_l1_fixed_proof_constants() {
     9285134160706619625437438610058396617969147002450589118376672389719684087773,
     189478577407072433802001109307291864356288676875624509117225498722096394946,
     547963625397807466316242567203584680176295245999776074397862416342039473615,
-  ] &&
-  // er and fr_r — derived from the same challenge chain above.
-  proof.er_r == 3202725691274893913491489135802108237160061751558547559614167388921935485575 &&
-  proof.fr_r == 3202725691274893913491489135802108237160061751558547559614167388921935485580 &&
-  // level-1 equation holds
+  ] && // er and fr_r — derived from the same challenge chain above.
+  proof.er_r == 3202725691274893913491489135802108237160061751558547559614167388921935485575 && proof.fr_r == 3202725691274893913491489135802108237160061751558547559614167388921935485580 && // level-1 equation holds
   proof.fr_r == add_mod(mul_mod(proof.u, proof.cz_r), proof.er_r)
 }
 
 /// A golden proof with the pinned fr_r rejected when fr_r is incremented by 1.
 test golden_l1_fixed_proof_tampered_rejected() {
   let proof = well_formed_proof(2, 3, 5)
-  let tampered = SlimProof { ..proof, fr_r: 3202725691274893913491489135802108237160061751558547559614167388921935485581 }
+  let tampered =
+    SlimProof {
+      ..proof,
+      fr_r: 3202725691274893913491489135802108237160061751558547559614167388921935485581,
+    }
   !verify_slim(test_bundle(), tampered)
 }
 
@@ -706,9 +710,10 @@ test golden_l1_all_zero_proof() {
       u: 1,
     }
 
-  proof.fr_r == 0 &&
-  proof.fr_r == add_mod(mul_mod(proof.u, proof.cz_r), proof.er_r) &&
-  verify_slim(test_bundle(), proof)
+  proof.fr_r == 0 && proof.fr_r == add_mod(
+    mul_mod(proof.u, proof.cz_r),
+    proof.er_r,
+  ) && verify_slim(test_bundle(), proof)
 }
 
 // ---------------------------------------------------------------------------
@@ -720,15 +725,18 @@ test golden_l1_all_zero_proof() {
 
 test golden_opening_leaf_values() {
   // Leaf values for a few canonical (eval, salt) pairs.
-  opening_leaf(2, #"01") == #"4dc550b6d70e17115932545b10ca42dfb184b5c4c25c1320090bd57f3734bc12" &&
-  opening_leaf(2, #"02") == #"f66e4dfeb6dbad7b5a51ff2ab0ce3afa73ac6c60469cb09ef0a15d41b5a3a2ef" &&
-  opening_leaf(0, #"01") == #"54b4c4ebb9feeb4425a865807f6f61888d0b86fbe4c84947af621673ac9feab1"
+  opening_leaf(2, #"01") == #"4dc550b6d70e17115932545b10ca42dfb184b5c4c25c1320090bd57f3734bc12" && opening_leaf(
+    2,
+    #"02",
+  ) == #"f66e4dfeb6dbad7b5a51ff2ab0ce3afa73ac6c60469cb09ef0a15d41b5a3a2ef" && opening_leaf(
+    0,
+    #"01",
+  ) == #"54b4c4ebb9feeb4425a865807f6f61888d0b86fbe4c84947af621673ac9feab1"
 }
 
 test golden_opening_root_single_and_two_leaves() {
   // A one-evaluation opening folds to the leaf itself.
-  opening_root([2], [#"01"]) == #"4dc550b6d70e17115932545b10ca42dfb184b5c4c25c1320090bd57f3734bc12" &&
-  // Two leaves: root = blake2b_256(leaf(2,#01) || leaf(3,#02)).
+  opening_root([2], [#"01"]) == #"4dc550b6d70e17115932545b10ca42dfb184b5c4c25c1320090bd57f3734bc12" && // Two leaves: root = blake2b_256(leaf(2,#01) || leaf(3,#02)).
   opening_root([2, 3], [#"01", #"02"]) == #"2fee17cd477f4ced92215b970093a1bd3d1d4cdd4ff0145847162c1312a5046f"
 }
 
@@ -772,10 +780,7 @@ test opening_root_single_leaf_is_leaf() {
 // ---------------------------------------------------------------------------
 /// Canonical opening proof: fixed salts per position.
 fn opening_for() -> OpeningProof {
-  OpeningProof {
-    w_salts: [#"01", #"02", #"03", #"04"],
-    e_salt: #"05",
-  }
+  OpeningProof { w_salts: [#"01", #"02", #"03", #"04"], e_salt: #"05" }
 }
 
 /// Bundle whose commitment hashes are the opening roots of `proof`.  The
@@ -802,9 +807,11 @@ test golden_level1_fixed_proof() {
   let proof = well_formed_proof(2, 3, 5)
   let bundle = opening_bundle(proof)
   // Pinned opening roots (Python mirror) for the (2,3,5) proof.
-  bundle.com_w_hash == #"9df94619c00921fe8e1a681b239032a2d53811db87744a1f15808b1a5ddb800f" &&
-    bundle.com_e_hash == #"0a595d63346e64f5ae4db194c37cf2a3511b782ffa4fa1fd9b7b916eb58a4019" &&
-    verify_slim_level1(bundle, proof, opening_for())
+  bundle.com_w_hash == #"9df94619c00921fe8e1a681b239032a2d53811db87744a1f15808b1a5ddb800f" && bundle.com_e_hash == #"0a595d63346e64f5ae4db194c37cf2a3511b782ffa4fa1fd9b7b916eb58a4019" && verify_slim_level1(
+    bundle,
+    proof,
+    opening_for(),
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -822,10 +829,7 @@ test level1_tampered_w_salt_rejected() {
   // OP-specific rejection.
   let proof = well_formed_proof(3, 5, 2)
   let tampered =
-    OpeningProof {
-      ..opening_for(),
-      w_salts: [#"ff", #"02", #"03", #"04"],
-    }
+    OpeningProof { ..opening_for(), w_salts: [#"ff", #"02", #"03", #"04"] }
   !verify_slim_level1(opening_bundle(proof), proof, tampered)
 }
 
@@ -849,11 +853,10 @@ test level1_wrong_commit_roots_rejected() {
   let opening = opening_for()
   let wrong =
     NifsBundle {
-      com_w_hash:
-        opening_root(
-          [proof.az_r, proof.bz_r, proof.cz_r, proof.fr_r],
-          [#"aa", #"aa", #"aa", #"aa"],
-        ),
+      com_w_hash: opening_root(
+        [proof.az_r, proof.bz_r, proof.cz_r, proof.fr_r],
+        [#"aa", #"aa", #"aa", #"aa"],
+      ),
       com_e_hash: opening_root([proof.er_r], [#"bb"]),
       transcript_hash: test_bundle().transcript_hash,
     }
@@ -928,10 +931,7 @@ test datum_with_opening_norm_accepts() {
 test datum_with_opening_rejects_bad_opening() {
   let proof = well_formed_proof(3, 5, 2)
   let tampered =
-    OpeningProof {
-      ..opening_for(),
-      w_salts: [#"ff", #"02", #"03", #"04"],
-    }
+    OpeningProof { ..opening_for(), w_salts: [#"ff", #"02", #"03", #"04"] }
   let datum = NovaSlimDatum.WithOpening(opening_bundle(proof), tampered)
   when datum is {
     NovaSlimDatum.WithOpening(bundle, opening) ->
