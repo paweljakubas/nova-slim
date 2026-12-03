@@ -57,4 +57,7 @@ cardano/**/poc_witnesses/
 cardano/**/*.r1cs
 cardano/**/*.sym
 cardano/**/vrf_verify_nova_js/
-docs/
+
+# Generated docs; keep the quantum-readiness note tracked
+docs/*
+!docs/quantum-readiness.md
