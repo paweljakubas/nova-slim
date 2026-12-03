@@ -16,6 +16,9 @@ schemes (Pedersen, SIS/Ajtai, Hash, and an experimental Module-SIS), selectable
 at runtime. Pick the curve/commitment pair that matches your chain and adversary
 model.
 
+The design and construction are described in the accompanying article
+[`article.pdf`](article.pdf).
+
 ## Disclaimer
 
 This project is in an **experimental stage**. It has **not been audited** and
