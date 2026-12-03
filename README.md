@@ -19,6 +19,37 @@ model.
 The design and construction are described in the accompanying article
 [`article.pdf`](article.pdf).
 
+## The uses
+
+NovaSlim's sweet spot is **public-witness computation with very small on-chain
+proofs**. It is **not zero-knowledge**: proofs can reveal information about the
+witness/execution trace, so it must not be used where that witness is secret.
+
+Good contexts:
+
+- **Public state-transition / rollup / IVC proofs** — validity proofs where the
+  transaction or state data is already public, not confidential.
+- **Proof aggregation / batch verification** — compress many public statements,
+  signatures, or attestations into one small on-chain proof.
+- **Light clients, bridges, checkpoint attestations** — proving headers, state, or
+  consensus checkpoints where the data is public.
+- **Disclosed-seed key-derivation audits** — proving a wallet/key was derived
+  correctly after the seed or signing scalar is intentionally disclosed.
+- **Post-Q-day fund recovery** — only once classical signatures are disabled and the
+  signing scalar may be public, so the non-ZK proof has nothing left to hide.
+- **On-chain verifier and proof-format R&D** — Plutus V3 cost benchmarking,
+  witness-format design, and end-to-end proof plumbing for future backends.
+- **PQ commitment/folding research** — SIS/Hash/Module-SIS commitments, Level-1/Level-2
+  decider work, and soundness improvements.
+- **Trusted-prover or validity-only attestations** — where the prover is trusted or
+  the witness is public, so non-ZK is acceptable.
+- **Future private systems only after adding ZK** — via NovaBlindFold-style blinding
+  or an outer ZK layer; the current sub-KiB size/prover figures would not survive
+  unchanged.
+
+Not suitable for private signing, confidential transactions, private rollups, or any
+adversarial-verifier setting where the witness must stay secret.
+
 ## Disclaimer
 
 This project is in an **experimental stage**. It has **not been audited** and
