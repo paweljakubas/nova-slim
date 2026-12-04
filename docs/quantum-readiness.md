@@ -277,6 +277,16 @@ Operational rules:
   signature must be a config/parameter change with test vectors and deprecation
   windows, not a multi-year rewrite.
 
+### 2.7 IO Research plan alignment
+
+The IO Research overview (“Cardano’s Post-Quantum Plan: A High-Level Overview”) does not change the exposure map; it adds migration constraints:
+
+- **Two layers, not one fork:** Ledger State (UTxO, wallets, native tokens, governance) and Consensus Backbone (VRF/KES/history). Treat them as separate transition programs.
+- **Consensus proof work:** Ouroboros is expected to remain structurally sound once its crypto core is idealized as quantum-safe, but the full security proof must be ported to a quantum attacker model. PQ-VRF is the main open primitive; proof size, verification cost and P2P propagation latency are acceptance criteria.
+- **Agility-led transition:** community agreement (CPS-0030) → benchmarked CIP designs (PQ-VRF, PQ-KES, PQ wallets) → hybrid era. Avoid a single disruptive cutover.
+- **Retroactive history protection:** migrating protocol LA to PQ protocol LB must anchor LA history in LB's PQ consensus proofs, so classical-era blocks cannot be rewritten later.
+- **Coin migration governance:** seed-knowledge proofs (CIP-0197's ZK path is one implementation) are one route; the community must decide migration window, support for users who cannot recover/prove, and handling inactive/lost/institutional-custody accounts. Every application using classical signatures needs its own plan.
+
 ---
 
 ## 3. The two proposals
@@ -454,7 +464,7 @@ Priority decomposition is in §2.6; this is only sequencing.
 
 1. **This week:** apply the four operational rules in §2.6.
 2. **Immediate:** inventory 256-bit ECC/pairing use; ship CIP-0197 Phase 1; complete CIP-0206 reference/cost/tests; start ECVRF/KES/BLS/transport migrations.
-3. **Next:** specify PQ HD derivation+addresses and native-script/CIP-1854 policy; hard-fork CIP-0206 builtins; define Byron/legacy recovery.
+3. **Next:** specify PQ HD derivation+addresses and native-script/CIP-1854 policy; hard-fork CIP-0206 builtins; define Byron/legacy recovery; keep the hybrid era live until migration completes.
 4. **Later:** private on-chain PQ+ZK verification or post-Q-day recovery; deprecate old ECC/pairing paths after migration.
 
 ---
@@ -478,6 +488,10 @@ Priority decomposition is in §2.6; this is only sequencing.
 - [CPS-0021 — Ouroboros Randomness Manipulation](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0021/README.md)
 - [CPS-0025 — Small pool disadvantage in VRF tiebreakers](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0025/README.md)
 - [ZKPoSP paper — ePrint 2026/1508](https://eprint.iacr.org/2026/1508)
+- IO Research — Cardano’s Post-Quantum Plan: A High-Level Overview
+- [Crypto Agility in Ledger Protocols — ePrint 2020/887](https://eprint.iacr.org/2020/887)
+- [Agility of Consensus Protocols and Retroactive History Protection — ePrint 2022/1367](https://eprint.iacr.org/2022/1367)
+- [Post-Quantum Readiness in EdDSA Chains — ePrint 2025/1368](https://eprint.iacr.org/2025/1368)
 - [NovaSlim article](../article.pdf)
 - [FIPS 204 — ML-DSA](https://csrc.nist.gov/pubs/fips/204/final)
 - [FIPS 205 — SLH-DSA](https://csrc.nist.gov/pubs/fips/205/final)
