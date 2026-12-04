@@ -232,10 +232,50 @@ parameters. They are not the weak link that makes Ed25519 or BLS fail.
 
 **Scope note.** This inventory covers ledger, consensus, Plutus and wallet-derivation
 cryptography. Off-chain wallet storage encryption, node/peer transports,
-hardware-wallet firmware, bridges and sidechains are separate integration surfaces.
-Most of their symmetric primitives are Grover-weakened rather than Shor-broken, but
-they should be assessed separately rather than assumed safe because the ledger is
-quantum-ready.
+hardware-wallet firmware, bridges and sidechains are separate integration surfaces
+and must be inventoried separately.
+
+### 2.6 NSA advisory mapping (immediate vs next)
+
+The [NSA/CISA/ONCD Dec 2026 advisory](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF),
+as interpreted by [Filippo Valsorda](https://words.filippo.io/nsa-advisory/),
+signals an AI-assisted classical threat to **256-bit ECC** (P-256, X25519, Ed25519)
+and to pairing-based cryptography over ~256-bit prime-order groups (BLS12-381 has a
+255-bit subgroup order). It calls for immediate PQC transition (ML-KEM/ML-DSA);
+RSA-3072/P-384 are only interim stopgaps. This is not a Grover-only warning.
+
+| Priority | Cardano surface | Why immediate / next | Action |
+|---|---|---|---|
+| Immediate | Ed25519 payment/stake/governance/SPO cold+op keys, tx witnesses | 256-bit ECC; auth and key compromise risk | Inventory exposure, freeze new dependence, ship CIP-0197 bridge and PQ migration path |
+| Immediate | ECVRF (leader schedule/randomness) | 256-bit ECC class; leader privacy/grinding | Treat as urgent consensus migration; evaluate PQ VRF or public schedule |
+| Immediate | KES (opcerts/forging) | Ed25519-based; old opcerts lose forward-security assumption | Design PQ/forward-secure replacement; limit opcert trust window assumptions |
+| Immediate | BLS12-381 aggregates/pairings (Mithril, Leios/Peras, Plutus CIP-0381/133) | 255-bit pairing subgroup explicitly implicated | Replace aggregate/pairing uses; do not deploy new pairing-dependent security |
+| Immediate | Plutus secp256k1 ECDSA/Schnorr, Ed25519, pairing verifiers | 256-bit ECC/pairings exposed to scripts | Migrate scripts to CIP-0206 PQ builtins; plan deprecation path for old builtins |
+| Immediate | EC/pairing ZK verifiers/wrappers (BN254/BLS12-381/KZG) | PQ statement irrelevant if wrapper is ECC/pairing | Require end-to-end PQ verification; no ECC settlement wrap for PQ claims |
+| Immediate | Edge TLS, PKI, SSH, vendor SDKs, HSM/firmware crypto | Same 256-bit ECC class if present | Apply the operational rules below |
+| Next | PQ HD derivation + address format | Missing standard, blocks clean new-wallet migration | Separate CIP; bind to ML-DSA/SLH-DSA key material and backup UX |
+| Next | Native-script/CIP-1854 PQ policy | No PQ native-script witness format today | Add ledger/script policy or migrate multisig to Plutus PQ path |
+| Next | Byron/legacy UTxO recovery | Old Ed25519 UTxOs remain spendable | Define explicit recovery/migration coverage and wallet UX |
+| Next | Hash/security-margin review | Grover-weakened, not Shor-broken | Confirm digest/KDF margins (Blake2b-224, HMAC-SHA512 use), no panic replacement |
+| Next | Proof size/cost/audit program | Private on-chain PQ+ZK still blocked | Benchmark 128-bit PQ ZK, cost models, independent audits, conformance vectors |
+
+Operational rules:
+
+- **This week:** enable `X25519MLKEM768` at internet-facing TLS termination (wallet
+  backends, explorers, dApp gateways, CI/artifact/CDN). If Cardano node transport has
+  no confidentiality layer, record it explicitly rather than calling it PQ-safe.
+- **Repo sweep:** run coding agents across every repo (node, wallet, db-sync, CLI,
+  Plutus, `bls`, Mithril, infra, vendor SDKs) for `Ed25519`, `secp256k1`,
+  `ECDSA/ECDH`, `X25519`, `P-256`, BLS12-381/BN254, RSA, SSH, PKI/TLS, HSM, mnemonics
+  and KDFs. Output one owner + expiry + algorithm register.
+- **Triage long-lived secrets first:** rank by lifetime × public exposure × blast
+  radius — stake-pool cold keys, genesis/root/DRep/CC keys, Mithril/aggregation keys,
+  HSM and CI deploy keys, wallet mnemonics/backups. Rotate/upgrade roots before
+  short-lived sessions.
+- **Agility over another 15-year standard:** version and negotiate algorithms
+  everywhere. CIP-0206's scheme ID is the right pattern. Swapping ML-KEM or a PQ
+  signature must be a config/parameter change with test vectors and deprecation
+  windows, not a multi-year rewrite.
 
 ---
 
@@ -408,80 +448,23 @@ but not quantum analyses.
 
 ---
 
-## 4. What "quantum ready" requires
+## 4. Delivery order
 
-Quantum readiness is not one switch. It is a set of workstreams:
+Priority decomposition is in §2.6; this is only sequencing.
 
-| Workstream | What is needed | Where it stands |
-|---|---|---|
-| Existing wallet keys | ZK proof over BIP32-Ed25519 | CIP-0197 Phase 1 design; needs reference implementation and wallet integration |
-| Existing funds on-chain | ZK + PQ proof that fits `maxTxSize` | Research; RISC Zero ~219 KB, lattice ZK ~50–100 KB |
-| Existing funds after Q-day | Non-ZK recovery with sound decider | NovaSlim prototype; Level-2 and audit needed |
-| Legacy / Byron addresses | Explicit recovery and migration coverage | CIP-0197 targets the CIP-1852 path; old UTxOs still use Ed25519 |
-| New wallet keys | Native PQ signatures | CIP-0206 builtins proposed; hard fork and cost model needed |
-| New wallet derivation | PQ HD derivation and address format | **Missing specification** |
-| Wallets and hardware | Key storage, signing, backup, restore, UX | Depends on the above |
-| Scripts | PQ signature verification | CIP-0206 builtins after hard fork |
-| Native scripts / CIP-1854 | PQ native-script policy or migration to Plutus | CIP-0206 adds only Plutus builtins; CIP-0197 may cover CIP-1854 cosigners via credentials, but a PQ native-script policy is unspecified |
-| Consensus VRF | PQ VRF or a public leadership schedule | CPS-0030 open question; separate workstream |
-| Consensus KES | PQ KES or another forward-secure scheme | CPS-0030 open question; separate workstream |
-| Aggregate signatures | PQ aggregates for Mithril, Leios and Peras | CPS-0030; separate workstream |
-| EC-based ZK / pairings | End-to-end PQ proof and verifier | CIP-0197 backend constraint |
-| Plutus ECDSA/Schnorr/BLS12-381 | PQ script verification or migration path | CIP-0206 only adds new PQ signature builtins; old scripts and pairings remain exposed |
-| Hash parameters | Review digest sizes and security margins | Grover only; not a full break |
-| Security level | 128-bit target, audits, ZK correctness | Open; 128-bit STARK is larger, NovaSlim is non-ZK |
-
-### A practical sequence
-
-1. **Now — protect existing keys off-chain.** Ship CIP-0197 Phase 1 proofs and
-   verifiers. Keep classical Ed25519 on-chain. This is the fastest way to give
-   existing wallets a quantum-safe attestation without a migration.
-2. **Now — build the native PQ foundation.** Finish CIP-0206 reference code, test
-   vectors and cost-model work. This prepares the hard fork and gives scripts a
-   standard verification target.
-3. **Next — specify PQ HD derivation and addresses.** This is the missing piece that
-   turns CIP-0206 from "scripts can verify PQ signatures" into "wallets can create,
-   back up and restore PQ wallets." It should be a separate CIP.
-4. **Next — hard-fork in the builtins.** Add ML-DSA and SLH-DSA verification to
-   Plutus with a calibrated cost model, then let new wallets adopt native PQ keys.
-5. **During migration — run both paths.** New keys use CIP-0206. Old keys use
-   CIP-0197 as the bridge. Existing funds do not need to move just to stay usable.
-6. **After Q-day — switch off classical signatures and recover stragglers.**
-   Enable the post-Q-day rule, use CIP-0197 Phase 2b non-ZK recovery only where the
-   signing scalar is public, and use CIP-0197 Phase 2 private on-chain verification if
-   a suitable ZK+PQ backend exists.
-7. **In parallel — migrate the rest of the settlement layer.** KES, VRF, BLS
-   aggregate signatures (Mithril, Leios/Peras), Plutus BLS12-381 pairings,
-   elliptic-curve ZK verifiers, native-script policies and legacy Byron-era addresses
-   need their own PQ designs or explicit migration paths. Wallet readiness alone does
-   not make the chain quantum-safe.
+1. **This week:** apply the four operational rules in §2.6.
+2. **Immediate:** inventory 256-bit ECC/pairing use; ship CIP-0197 Phase 1; complete CIP-0206 reference/cost/tests; start ECVRF/KES/BLS/transport migrations.
+3. **Next:** specify PQ HD derivation+addresses and native-script/CIP-1854 policy; hard-fork CIP-0206 builtins; define Byron/legacy recovery.
+4. **Later:** private on-chain PQ+ZK verification or post-Q-day recovery; deprecate old ECC/pairing paths after migration.
 
 ---
 
 ## 5. Main open risks
 
-- **Proof size vs `maxTxSize`.** The private on-chain path is blocked by proof size
-  today. A 128-bit STARK is larger still; lattice ZK is smaller but not ready.
-- **Zero-knowledge and decider soundness.** Non-ZK systems leak the witness and can
-  enable forgery. NovaSlim's slim mode is a batch-proving attestation, and full
-  untrusted-prover soundness awaits Level-2.
-- **PQ HD derivation and addresses are unspecified.** CIP-0206 does not cover them;
-  CIP-0197 preserves the old scheme. This is the largest missing wallet standard.
-- **Wallet, hardware and UX support.** New key formats need backup, restore, signing
-  and hardware-wallet workflows, not just on-chain builtins.
-- **Consensus and aggregate cryptography.** KES, VRF, BLS aggregate signatures
-  (Mithril, Leios/Peras) and elliptic-curve ZK verifiers are outside both wallet CIPs
-  and need separate PQ designs.
-- **Legacy and native-script coverage.** CIP-0197 targets the CIP-1852 path; Byron-era
-  derivation and old UTxOs need explicit recovery coverage. CIP-0206 adds Plutus
-  builtins but no general PQ native-script policy; CIP-0197's claim to cover CIP-1854
-  cosigners should be confirmed.
-- **Legacy script crypto.** CPS-0030 excludes Plutus from its main scope, but
-  ECDSA/Schnorr and BLS12-381 pairing builtins, `expModInteger`-based constructions
-  and elliptic-curve ZK verifiers remain quantum-vulnerable. CIP-0206 only adds new PQ
-  signature verification builtins.
-- **Standards and audits.** The schemes and proof systems need independent review,
-  conformance vectors and a clear 128-bit security statement.
+- **256-bit ECC/pairing exposure now.** Ed25519, ECVRF, KES, BLS12-381, and secp256k1 script crypto are the urgent class; delays increase harvest/forge risk.
+- **Migration gaps.** PQ HD derivation/addresses, native-script/CIP-1854 policy, Byron recovery, and PQ VRF/KES/aggregate designs are still missing or split across workstreams.
+- **On-chain PQ+ZK gap.** Private verification is blocked by proof size/cost; NovaSlim recovery is non-ZK and needs stronger soundness/audit.
+- **Assurance.** Need 128-bit targets, conformance vectors, independent audits, and verified transport/HSM/firmware migration.
 
 ---
 
@@ -498,6 +481,8 @@ Quantum readiness is not one switch. It is a set of workstreams:
 - [NovaSlim article](../article.pdf)
 - [FIPS 204 — ML-DSA](https://csrc.nist.gov/pubs/fips/204/final)
 - [FIPS 205 — SLH-DSA](https://csrc.nist.gov/pubs/fips/205/final)
+- [NSA/CISA/ONCD — Immediate Actions to Push Toward Post-Quantum Cryptography (Dec 2026)](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF)
+- [Filippo Valsorda — What to Make of the NSA Advisory](https://words.filippo.io/nsa-advisory/)
 - [CIP-1852 — HD Wallets for Cardano](https://cips.cardano.org/cip/CIP-1852)
 - [CIP-1854 — Multi-signatures HD Wallets](https://cips.cardano.org/cip/CIP-1854)
 - [CIP-0019 — Cardano Addresses](https://cips.cardano.org/cip/CIP-0019)
