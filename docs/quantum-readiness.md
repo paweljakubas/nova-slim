@@ -1,12 +1,13 @@
 # Quantum readiness for Cardano: wallets and settlement layer
 
 > A plain-language summary of [CIP-0197 / PR #1242](https://github.com/cardano-foundation/CIPs/pull/1242),
-> [CIP-0206 / PR #1300](https://github.com/cardano-foundation/CIPs/pull/1300), and
-> [CPS-0030](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0030/README.md):
+> [CIP-0206 / PR #1300](https://github.com/cardano-foundation/CIPs/pull/1300),
+> [CPS-0027](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0027/README.md),
+> and [CPS-0030](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0030/README.md):
 > what Ed25519 and the other settlement-layer primitives do in Cardano, what a quantum
 > computer breaks, what each CIP or CPS covers, and what is still missing.
 
-Last updated: 2026-12-03.
+Last updated: 2026-12-04.
 
 ## The short version
 
@@ -29,14 +30,20 @@ Last updated: 2026-12-03.
     BIP32-Ed25519 keys. It keeps keys and addresses unchanged and adds two proofs: a
     one-time derivation proof per account and a per-transaction signing proof. It
     requires a zero-knowledge backend.
+- **CPS-0027 is the Plutus problem statement.** It asks for post-quantum signature
+  *verification builtins* so scripts and dApps are not limited to Ed25519, secp256k1
+  ECDSA and Schnorr. CIP-0206 is its first concrete answer.
 - **CPS-0030 widens the lens beyond wallets.** It covers the whole settlement layer:
   Ed25519 signatures, VRFs, KES, BLS aggregate signatures (Mithril, Leios/Peras),
-  elliptic-curve-based ZK systems, and script-level ECDSA/Schnorr. Hash functions are
-  weakened by Grover, not broken by Shor, but still need a parameter review.
-- **Still missing:** a PQ HD derivation and address standard, wallet/hardware
-  support, a production private on-chain ZK backend, and separate PQ designs for
-  VRFs, KES, BLS aggregates, and elliptic-curve ZK. Wallet readiness alone does not
-  make the chain quantum-safe.
+  elliptic-curve-based ZK systems, and script-level ECDSA/Schnorr. Ed25519 also
+  secures native-script multisig, governance and Byron-era addresses. Plutus exposes
+  BLS12-381 pairing builtins, which are Shor-broken too. Hash functions are weakened
+  by Grover, not broken by Shor, but still need a parameter review.
+- **Still missing:** a PQ HD derivation and address standard, explicit coverage for
+  Byron-era derivation and native-script policies, wallet/hardware support, a
+  production private on-chain ZK backend, and separate PQ designs for VRFs, KES, BLS
+  aggregates, pairing-based Plutus verifiers, and elliptic-curve ZK. Wallet readiness
+  alone does not make the chain quantum-safe.
 
 In one sentence:
 
@@ -45,14 +52,15 @@ In one sentence:
 > complete PQ wallet standard on its own.**
 
 For the rest of the chain, CPS-0030 supplies the missing map: VRF, KES, BLS
-aggregates and elliptic-curve ZK systems need their own replacements.
+aggregates, Plutus BLS12-381 pairings and elliptic-curve ZK systems need their own
+replacements.
 
 ---
 
 ## 1. Where Ed25519 appears in Cardano
 
 Ed25519 is a signature scheme. It is not encryption, and it is not the address
-format itself. The main wallet uses are:
+format itself. The main ledger uses are:
 
 | Use | What it means |
 |---|---|
@@ -61,8 +69,10 @@ format itself. The main wallet uses are:
 | Stake pool cold keys | Ed25519 keys that sign pool registration and operational certificates. |
 | DRep and constitutional committee keys | Ed25519 credentials used for governance. |
 | Transaction witnesses | Ed25519 signatures over the transaction body. |
-| Addresses | `blake2b-224(A)`, a hash of the Ed25519 public key `A` (CIP-0019). |
-| Scripts | Plutus can verify Ed25519 signatures with `verifyEd25519Signature`. |
+| Shelley addresses | `blake2b-224(A)`, a hash of the Ed25519 public key `A` (CIP-0019). |
+| Byron/bootstrap addresses | Legacy Ed25519 key-hash addresses; old UTxOs are still spendable. |
+| Native scripts / CIP-1854 | Multisig policies use Ed25519 key hashes and Ed25519 witnesses. |
+| Plutus scripts | Can verify Ed25519, secp256k1 ECDSA/Schnorr, and BLS12-381 operations. |
 
 A CIP-1852 wallet derives all of these from one seed:
 
@@ -137,11 +147,20 @@ for preimage search, which reduces the effective security margin. A 128-bit secu
 target therefore needs appropriate parameter choices. Hashes are not the reason
 Ed25519 is vulnerable; the signature scheme is.
 
+Cardano's hash inventory includes Blake2b-224 and Blake2b-256 (addresses, key hashes,
+transaction and block hashes), SHA-256 and SHA-512 (transaction hashing, VRF, HD
+derivation), and, in Plutus, SHA3-256, Keccak-256 and RIPEMD-160. HMAC-SHA512 and
+other hash-based KDFs are used in wallet derivation. These need a parameter and
+security-margin review, not a replacement with a different hardness assumption. The
+224-bit hashes have less margin than the 256-bit ones.
+
 ### 2.4 Key derivation: not the main break, but a risk multiplier
 
 BIP32-Ed25519 derivation uses HMAC-SHA512. That is a symmetric construction, and Shor
-does not break it. The derivation scheme is therefore **not the primary quantum
-break**.
+does not break it. The mnemonic-to-seed and wallet-recovery path is also hash-based,
+not curve-based. The derivation scheme is therefore **not the primary quantum
+break**; its exposure is the Grover parameter review, plus the fact that it produces
+Ed25519 keys.
 
 But derivation does not make the derived keys quantum-safe:
 
@@ -169,12 +188,13 @@ and elliptic-curve ZK systems elsewhere in the Cardano stack.
 
 | Primitive | Where it is used | Quantum issue | What breaks |
 |---|---|---|---|
-| Ed25519 | Payment, staking, governance, stake pool cold and operational keys | Shor | Forge transaction authorization, move funds, take over stake pool operations |
+| Ed25519 | Payment, staking, governance, stake pool cold/operational keys, native scripts/CIP-1854, Byron addresses | Shor | Forge transaction authorization, move funds, take over stake pool operations |
 | VRF | Private slot leader schedule and consensus randomness | Shor | Leader schedule is no longer private; randomness can be biased through grinding |
 | KES | Block forging and operational certificates | Shor | Past KES keys can be recovered from old opcerts; forward security is lost; bootstrapping nodes can follow the wrong chain |
 | BLS aggregate signatures | Mithril; Leios/Peras voting and certificates | Shor (pairing-based) | Aggregate certificates and Mithril proofs can be forged; voting and certification can be biased |
 | Elliptic-curve ZK | ZK proof systems and verifiers that use EC groups or pairings | Shor | Proof soundness, binding or privacy assumptions can break |
 | Plutus ECDSA/Schnorr | Scripts verifying secp256k1 ECDSA and Schnorr signatures | Shor | Script-level signature checks no longer provide quantum security |
+| Plutus BLS12-381 | G1/G2 operations, hash-to-group, pairings and `finalVerify` | Shor (pairings) | BLS signature checks and pairing-based zkSNARK verifiers break |
 | Hash functions | Addresses, hashes, HMAC, Merkle trees | Grover | Reduced security margin, not a full break; increase digest sizes or parameters |
 
 **VRF and KES.** Cardano's VRF is elliptic-curve-based. If a quantum adversary
@@ -196,19 +216,42 @@ curves or pairings is not post-quantum, even if the statement being proved is
 quantum-safe. This matters for CIP-0197 Phase 2: a STARK inner proof wrapped in a
 BN254 or BLS12-381 verifier is only as PQ as the wrapper. The same applies to
 pairing-based commitments such as KZG. CPS-0030 also notes that Plutus
-`verifyEcdsaSecp256k1Signature` and its Schnorr variant face the same Shor threat;
-CIP-0206 adds new PQ verification builtins but does not make old ECDSA/Schnorr scripts
-quantum-safe.
+`verifyEcdsaSecp256k1Signature` and its Schnorr variant face the same Shor threat.
+
+Plutus also exposes BLS12-381 G1/G2 arithmetic, hash-to-group, pairings and
+`finalVerify` (CIP-0381 and CIP-0133), plus `expModInteger` (CIP-0109). The pairing
+builtins are Shor-broken and are used both for BLS-style signatures and for
+pairing-based zkSNARK verifiers. `expModInteger` is a general primitive, not a scheme,
+but any RSA- or Diffie-Hellman-style construction built on it inherits the same
+exposure. CIP-0206 adds new PQ signature verification builtins; it does not replace
+these older primitives or make existing scripts quantum-safe.
 
 **Hashes.** CPS-0030 puts SHA-256, SHA-512 and other hash-based constructions in the
 Grover bucket: they are weakened, not broken, and can usually be handled with larger
 parameters. They are not the weak link that makes Ed25519 or BLS fail.
+
+**Scope note.** This inventory covers ledger, consensus, Plutus and wallet-derivation
+cryptography. Off-chain wallet storage encryption, node/peer transports,
+hardware-wallet firmware, bridges and sidechains are separate integration surfaces.
+Most of their symmetric primitives are Grover-weakened rather than Shor-broken, but
+they should be assessed separately rather than assumed safe because the ledger is
+quantum-ready.
 
 ---
 
 ## 3. The two proposals
 
 ### 3.1 CIP-0206 / PR #1300 — native PQ signature verification
+
+CIP-0206 answers [CPS-0027](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0027/README.md)
+(Open, Category: Plutus), which asks for PQ signature verification to be available to
+script and dApp developers. CPS-0027 points out that Plutus currently exposes Ed25519,
+secp256k1 ECDSA and secp256k1 Schnorr verification, all of which Shor breaks. It sets
+out selection criteria — security review, a reference implementation suitable for
+`cardano-base`, signature and key sizes, verification time, and adoption — and argues
+that multiple schemes may be needed. It lists ML-DSA, Falcon/FN-DSA, SLH-DSA and
+SQIsign as candidates. It also raises a worst-case fallback: quantum-safe
+smart-contract wallets that secure funds without changing the ledger directly.
 
 CIP-0206 proposes two Plutus builtins:
 
@@ -349,6 +392,20 @@ leaving its VRF elliptic-curve-based, and the XRP Ledger is planning a multi-yea
 transition. The lesson for Cardano is the same as for wallets: plan for agility and
 migrate each primitive family, not just Ed25519.
 
+### 3.5 Other CPS work
+
+A scan of the current CPS series shows that only CPS-0027 and CPS-0030 contain
+quantum-specific work; CPS-0026 has a passing PQ note, and the VRF CPSs are adjacent
+but not quantum analyses.
+
+| CPS | Quantum relevance | Use here |
+|---|---|---|
+| [CPS-0027](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0027/README.md) | Direct: PQ signature verification for Plutus; motivates CIP-0206 | Section 3.1 |
+| [CPS-0030](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0030/README.md) | Direct: settlement-layer quantum exposures and replacement design space | Sections 2.5 and 3.4 |
+| [CPS-0026](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0026/README.md) | Passing: notes that TFHE is post-quantum secure, but this is FHE/confidentiality, not a signature migration | Context only |
+| [CPS-0021](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0021/README.md) | Indirect: randomness and grinding; no quantum-specific analysis, but relevant when the VRF is replaced | Watch item |
+| [CPS-0025](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0025/README.md) | Indirect: VRF tiebreakers and small-pool fairness; no quantum-specific analysis, but leader-election changes interact with a PQ VRF | Watch item |
+
 ---
 
 ## 4. What "quantum ready" requires
@@ -360,15 +417,17 @@ Quantum readiness is not one switch. It is a set of workstreams:
 | Existing wallet keys | ZK proof over BIP32-Ed25519 | CIP-0197 Phase 1 design; needs reference implementation and wallet integration |
 | Existing funds on-chain | ZK + PQ proof that fits `maxTxSize` | Research; RISC Zero ~219 KB, lattice ZK ~50–100 KB |
 | Existing funds after Q-day | Non-ZK recovery with sound decider | NovaSlim prototype; Level-2 and audit needed |
+| Legacy / Byron addresses | Explicit recovery and migration coverage | CIP-0197 targets the CIP-1852 path; old UTxOs still use Ed25519 |
 | New wallet keys | Native PQ signatures | CIP-0206 builtins proposed; hard fork and cost model needed |
 | New wallet derivation | PQ HD derivation and address format | **Missing specification** |
 | Wallets and hardware | Key storage, signing, backup, restore, UX | Depends on the above |
 | Scripts | PQ signature verification | CIP-0206 builtins after hard fork |
+| Native scripts / CIP-1854 | PQ native-script policy or migration to Plutus | CIP-0206 adds only Plutus builtins; CIP-0197 may cover CIP-1854 cosigners via credentials, but a PQ native-script policy is unspecified |
 | Consensus VRF | PQ VRF or a public leadership schedule | CPS-0030 open question; separate workstream |
 | Consensus KES | PQ KES or another forward-secure scheme | CPS-0030 open question; separate workstream |
 | Aggregate signatures | PQ aggregates for Mithril, Leios and Peras | CPS-0030; separate workstream |
 | EC-based ZK / pairings | End-to-end PQ proof and verifier | CIP-0197 backend constraint |
-| Script-level ECDSA/Schnorr | PQ script verification or migration path | CIP-0206 only adds new PQ builtins; old scripts remain exposed |
+| Plutus ECDSA/Schnorr/BLS12-381 | PQ script verification or migration path | CIP-0206 only adds new PQ signature builtins; old scripts and pairings remain exposed |
 | Hash parameters | Review digest sizes and security margins | Grover only; not a full break |
 | Security level | 128-bit target, audits, ZK correctness | Open; 128-bit STARK is larger, NovaSlim is non-ZK |
 
@@ -392,8 +451,10 @@ Quantum readiness is not one switch. It is a set of workstreams:
    signing scalar is public, and use CIP-0197 Phase 2 private on-chain verification if
    a suitable ZK+PQ backend exists.
 7. **In parallel — migrate the rest of the settlement layer.** KES, VRF, BLS
-   aggregate signatures (Mithril, Leios/Peras) and elliptic-curve ZK verifiers need
-   their own PQ designs. Wallet readiness alone does not make the chain quantum-safe.
+   aggregate signatures (Mithril, Leios/Peras), Plutus BLS12-381 pairings,
+   elliptic-curve ZK verifiers, native-script policies and legacy Byron-era addresses
+   need their own PQ designs or explicit migration paths. Wallet readiness alone does
+   not make the chain quantum-safe.
 
 ---
 
@@ -411,9 +472,14 @@ Quantum readiness is not one switch. It is a set of workstreams:
 - **Consensus and aggregate cryptography.** KES, VRF, BLS aggregate signatures
   (Mithril, Leios/Peras) and elliptic-curve ZK verifiers are outside both wallet CIPs
   and need separate PQ designs.
+- **Legacy and native-script coverage.** CIP-0197 targets the CIP-1852 path; Byron-era
+  derivation and old UTxOs need explicit recovery coverage. CIP-0206 adds Plutus
+  builtins but no general PQ native-script policy; CIP-0197's claim to cover CIP-1854
+  cosigners should be confirmed.
 - **Legacy script crypto.** CPS-0030 excludes Plutus from its main scope, but
-  ECDSA/Schnorr builtins and elliptic-curve ZK verifiers remain quantum-vulnerable;
-  CIP-0206 only adds new PQ verification builtins.
+  ECDSA/Schnorr and BLS12-381 pairing builtins, `expModInteger`-based constructions
+  and elliptic-curve ZK verifiers remain quantum-vulnerable. CIP-0206 only adds new PQ
+  signature verification builtins.
 - **Standards and audits.** The schemes and proof systems need independent review,
   conformance vectors and a clear 128-bit security statement.
 
@@ -425,10 +491,18 @@ Quantum readiness is not one switch. It is a set of workstreams:
 - [CIP-0206 / PR #1300 — ML-DSA and SLH-DSA Signature Verification Builtins](https://github.com/cardano-foundation/CIPs/pull/1300)
 - [CPS-0027 — Post-quantum signature schemes](https://github.com/cardano-foundation/CIPs/tree/master/CPS-0027)
 - [CPS-0030 — Quantum-secure settlement layer](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0030/README.md)
+- [CPS-0026 — Approaches to fully homomorphic encryption](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0026/README.md)
+- [CPS-0021 — Ouroboros Randomness Manipulation](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0021/README.md)
+- [CPS-0025 — Small pool disadvantage in VRF tiebreakers](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0025/README.md)
 - [ZKPoSP paper — ePrint 2026/1508](https://eprint.iacr.org/2026/1508)
 - [NovaSlim article](../article.pdf)
 - [FIPS 204 — ML-DSA](https://csrc.nist.gov/pubs/fips/204/final)
 - [FIPS 205 — SLH-DSA](https://csrc.nist.gov/pubs/fips/205/final)
 - [CIP-1852 — HD Wallets for Cardano](https://cips.cardano.org/cip/CIP-1852)
+- [CIP-1854 — Multi-signatures HD Wallets](https://cips.cardano.org/cip/CIP-1854)
 - [CIP-0019 — Cardano Addresses](https://cips.cardano.org/cip/CIP-0019)
-- [CIP-0009 — Wallet Mnemonic Sequence](https://cips.cardano.org/cip/CIP-0009)
+- [CIP-0003 — Wallet Key Generation](https://cips.cardano.org/cip/CIP-0003)
+- [CIP-0381 — Plutus support for Pairings over BLS12-381](https://cips.cardano.org/cip/CIP-0381)
+- [CIP-0133 — Plutus support for Multi-Scalar Multiplication over BLS12-381](https://cips.cardano.org/cip/CIP-0133)
+- [CIP-0109 — Modular Exponentiation Built-in for Plutus Core](https://cips.cardano.org/cip/CIP-0109)
+- [CIP-0049 — ECDSA and Schnorr signatures in Plutus Core](https://cips.cardano.org/cip/CIP-0049)
