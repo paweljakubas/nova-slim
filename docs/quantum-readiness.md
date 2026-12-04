@@ -45,10 +45,13 @@ Scope note: bridges, sidechains, wallet storage encryption and hardware-wallet f
 
 The [NSA/CISA/ONCD advisory](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF), read with [Filippo Valsorda’s analysis](https://words.filippo.io/nsa-advisory/), signals an AI-assisted classical threat to 256-bit ECC and ~256-bit prime-order pairings. BLS12-381 has a 255-bit subgroup order. Move to ML-KEM/ML-DSA now; RSA-3072/P-384 are only stopgaps.
 
+Evidence status: [Schneier](https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html) reads the priority list as a likely loss of confidence in 256-bit ECC, including P-256/X25519/Ed25519 and pairings, and notes claims that P-256 may be “broken” in the cryptographer’s sense of weaker than expected, not a demonstrated practical exploit. [CISA](https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities) says recent SI advances are not an immediate widespread threat; [NIST](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security) remains confident in its PQC standards while planning a more aggressive deprecation timeline. Treat this as urgent migration and crypto-agility work, not proof of a public practical break or a reason to replace NIST PQC with unreviewed schemes.
+
 **Immediate — soon**
 
 1. Enable `X25519MLKEM768` at internet-facing TLS termination: wallet backends, explorers, dApp gateways, CI/artifact/CDN. Verify node and peer transport; do not assume it is PQ-safe.
 2. Run coding-agent sweeps across every repo — node, wallet, db-sync, CLI, Plutus, `bls`, Mithril, infra and vendor SDKs — for `Ed25519`, `secp256k1`, `ECDSA/ECDH`, `X25519`, `P-256`, BLS12-381/BN254, RSA, SSH, PKI/TLS, HSM, mnemonics and KDFs. Produce one owner + expiry + algorithm register.
+   - **Rust code:** check with `cargo-cryptolint --policy cnsa-2.0 --recommendations cnsa-2.0 --no-fail` (install with `cargo install cargo-cryptolint`). Drop `--no-fail` in CI after the baseline is triaged. It covers Rust source only; keep separate sweeps for Haskell/TypeScript/Go, PKI/SSH/HSM and vendor SDKs.
 3. Triage long-lived secrets by lifetime × public exposure × blast radius: stake-pool cold keys, genesis/root/DRep/CC keys, Mithril/aggregation keys, HSM and CI deploy keys, wallet mnemonics/backups. Rotate or upgrade roots before short-lived sessions.
 4. Freeze new dependence on 256-bit ECC/pairings. Version and negotiate algorithms everywhere; CIP-0206’s scheme ID is the pattern to follow. Swapping ML-KEM or a PQ signature must be configuration, not a multi-year rewrite.
 
@@ -77,7 +80,7 @@ The [NSA/CISA/ONCD advisory](https://media.defense.gov/2026/Dec/01/2004039413/-1
 - [CIP-0206 / PR #1300](https://github.com/cardano-foundation/CIPs/pull/1300)
 - [CPS-0027](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0027/README.md), [CPS-0030](https://github.com/cardano-foundation/CIPs/blob/master/CPS-0030/README.md)
 - IO Research — Cardano’s Post-Quantum Plan: A High-Level Overview (local PDF)
-- [NSA/CISA/ONCD advisory](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF); [Filippo Valsorda analysis](https://words.filippo.io/nsa-advisory/)
+- [NSA/CISA/ONCD advisory](https://media.defense.gov/2026/Dec/01/2004039413/-1/-1/0/CSA_Immediate_Actions_Push_Toward_PQC.PDF); [Filippo Valsorda analysis](https://words.filippo.io/nsa-advisory/); [Schneier analysis](https://www.schneier.com/blog/archives/2026/12/nsa-urging-transition-to-post-quantum-cryptography.html); [CISA statement](https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities); [NIST statement](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security)
 - [Crypto agility in ledger protocols — 2020/887](https://eprint.iacr.org/2020/887); [retroactive history protection — 2022/1367](https://eprint.iacr.org/2022/1367); [PQ readiness in EdDSA chains — 2025/1368](https://eprint.iacr.org/2025/1368)
 - [ZKPoSP — 2026/1508](https://eprint.iacr.org/2026/1508); [NovaSlim article](../article.pdf)
 - Plutus builtin CIPs: [ECDSA/Schnorr](https://cips.cardano.org/cip/CIP-0049), [modular exponentiation](https://cips.cardano.org/cip/CIP-0109), [BLS12-381 MSM](https://cips.cardano.org/cip/CIP-0133), [BLS12-381 pairings](https://cips.cardano.org/cip/CIP-0381)
